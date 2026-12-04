@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest"
+import { PAPEIS_ESCALADOR } from "@/lib/papeis"
 import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
 import {
@@ -151,40 +152,29 @@ describe("requireSessaoPagina / requireSessaoPaginaComFilial", () => {
   describe("perfil TORRE", () => {
     const torre = { user: { id: "t1", role: "TORRE", filialId: null, motoristaId: null } }
 
-    it("é barrada em toda action que não libera TORRE de propósito — inclusive as de 'qualquer usuário logado'", async () => {
+    it("opera como escalador: passa nas actions e telas do escalador, na filial escolhida no menu", async () => {
       vi.mocked(getServerSession).mockResolvedValue(torre as never)
 
-      await expect(requireSession()).rejects.toThrow("Não autorizado.")
-      await expect(requireSessionComFilial()).rejects.toThrow("Não autorizado.")
-      await expect(requireSessionComFilial(["ADMIN", "DESPACHANTE"])).rejects.toThrow("Não autorizado.")
+      await expect(requireSessionComFilial(PAPEIS_ESCALADOR)).resolves.toEqual({ session: torre, filialId: 5 })
+      await expect(requireSessaoPaginaComFilial(PAPEIS_ESCALADOR)).resolves.toEqual({ session: torre, filialId: 5 })
+    })
+
+    it("passa nas actions e telas de 'qualquer usuário logado' (editar viagem, motorista, frota, quadro...)", async () => {
+      vi.mocked(getServerSession).mockResolvedValue(torre as never)
+
+      await expect(requireSession()).resolves.toBe(torre)
+      await expect(requireSessionComFilial()).resolves.toEqual({ session: torre, filialId: 5 })
+      await expect(requireSessaoPagina()).resolves.toBe(torre)
+      await expect(requireSessaoPaginaComFilial()).resolves.toEqual({ session: torre, filialId: 5 })
+    })
+
+    it("continua fora do que é só do Admin, do SUPERADMIN e da área do motorista", async () => {
+      vi.mocked(getServerSession).mockResolvedValue(torre as never)
+
+      await expect(requireSessionComFilial(["ADMIN"])).rejects.toThrow("Não autorizado.")
+      await expect(requireSession(["SUPERADMIN"])).rejects.toThrow("Não autorizado.")
       await expect(requireSessaoMotorista()).rejects.toThrow("Não autorizado.")
-    })
-
-    it("tela de escrita manda pro Dashboard, ou pra versão só leitura indicada", async () => {
-      vi.mocked(getServerSession).mockResolvedValue(torre as never)
-
-      await expect(requireSessaoPagina()).rejects.toThrow("REDIRECT:/")
-      await expect(requireSessaoPaginaComFilial()).rejects.toThrow("REDIRECT:/")
-      await expect(requireSessaoPaginaComFilial(undefined, { destinoDaTorre: "/viagens/relatorio/8" })).rejects.toThrow(
-        "REDIRECT:/viagens/relatorio/8",
-      )
-    })
-
-    it("telas liberadas usam a filial escolhida no menu", async () => {
-      vi.mocked(getServerSession).mockResolvedValue(torre as never)
-
-      await expect(requireSessaoPaginaComFilial(["ADMIN", "DESPACHANTE", "TORRE"])).resolves.toEqual({ session: torre, filialId: 5 })
-      await expect(requireSessionComFilial(["TORRE"])).resolves.toEqual({ session: torre, filialId: 5 })
-    })
-
-    it("o destino da torre não muda nada pros outros papéis", async () => {
-      const sessao = { user: { role: "DESPACHANTE", filialId: 3 } }
-      vi.mocked(getServerSession).mockResolvedValue(sessao as never)
-
-      await expect(requireSessaoPaginaComFilial(undefined, { destinoDaTorre: "/viagens/relatorio/8" })).resolves.toEqual({
-        session: sessao,
-        filialId: 3,
-      })
+      await expect(requireSessaoPagina(["ADMIN"])).rejects.toThrow("REDIRECT:/")
     })
   })
 })

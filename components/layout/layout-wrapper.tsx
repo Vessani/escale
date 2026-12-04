@@ -32,7 +32,6 @@ import TrocarSenhaDialog from "@/components/usuario/trocar-senha-dialog"
 import { LogoEscalador } from "@/components/layout/logo-escalador"
 import { Rodape } from "@/components/layout/rodape"
 import { SeletorFilialTorre, type DadosTorre } from "@/components/layout/seletor-filial-torre"
-import { SomenteLeituraProvider } from "@/components/layout/somente-leitura"
 import { gravarLocal, lerLocal } from "@/lib/armazenamento-local"
 
 const CHAVE_SIDEBAR_COLAPSADA = "escalador:sidebar-colapsada"
@@ -66,7 +65,7 @@ function definirColapsadaSalva(valor: boolean) {
 const menuItemsOperacional = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/viagens", label: "Gestão de Viagens", icon: Truck },
-  { href: "/viagens/alocacao", label: "Alocação", icon: Route, soQuemOpera: true },
+  { href: "/viagens/alocacao", label: "Alocação", icon: Route },
   { href: "/motorista", label: "Motoristas", icon: Users },
   { href: "/motorista/sem-viagem", label: "Motoristas Ociosos", icon: UserX },
   { href: "/estouros", label: "Estouros de Jornada", icon: Hourglass },
@@ -96,13 +95,8 @@ function LinksDoMenu({
   colapsado?: boolean
   aoNavegar?: () => void
 }) {
-  // Alocação é só tela de escrita: a torre (só consulta) não vê.
   const menuItems =
-    role === "SUPERADMIN"
-      ? menuItemsSuperAdmin
-      : menuItemsOperacional.filter(
-          (item) => (!("soGerencia" in item) || veHistorico(role)) && (!("soQuemOpera" in item) || !ehTorre(role)),
-        )
+    role === "SUPERADMIN" ? menuItemsSuperAdmin : menuItemsOperacional.filter((item) => !("soGerencia" in item) || veHistorico(role))
 
   // Só o item mais específico fica ativo: em /motorista/sem-viagem acende
   // "Motoristas Ociosos", não "Motoristas" junto (idem /viagens/alocacao).
@@ -288,7 +282,7 @@ export function LayoutWrapper({
         <div id="conteudo-principal" className="flex flex-1 flex-col overflow-y-auto p-4 md:p-8">
           <div className="flex-1">
             {torre && <SeletorFilialTorre filiais={torre.filiais} filialId={torre.filialId} />}
-            <SomenteLeituraProvider ativo={ehTorre(usuario?.role)}>{children}</SomenteLeituraProvider>
+            {children}
           </div>
           <Rodape className="mt-12" />
         </div>

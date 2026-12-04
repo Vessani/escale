@@ -1,6 +1,6 @@
 import { Gauge } from "lucide-react"
 import { requireSessaoPaginaComFilial } from "@/lib/auth-guard"
-import { PAPEIS_LEITURA } from "@/lib/papeis"
+import { PAPEIS_ESCALADOR } from "@/lib/papeis"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -31,7 +31,7 @@ const LIMITE_MINUTOS = HORAS_LIMITE_CICLO * 60
 
 export default async function Estouro72hPage({ searchParams }: { searchParams?: Promise<SearchParamsInput> }) {
   const parametros = (await searchParams) ?? {}
-  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_LEITURA)
+  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_ESCALADOR)
   const periodo = periodoOuPadrao(parametros.de, parametros.ate, PERIODO_PADRAO.ciclo72h)
   const alerta = parseHorasAlertaCiclo(parametros.horas)
   const { ciclos, coberturaAte } = await carregarCiclos72h(filialId, periodo, alerta)

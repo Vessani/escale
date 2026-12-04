@@ -2,7 +2,7 @@ import Link from "next/link"
 import type { Metadata } from "next"
 import { CarTaxiFront, PlusCircle } from "lucide-react"
 import { requireSessaoPaginaComFilial } from "@/lib/auth-guard"
-import { PAPEIS_LEITURA } from "@/lib/papeis"
+import { PAPEIS_ESCALADOR } from "@/lib/papeis"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -13,7 +13,6 @@ import { CLASSE_SITUACAO, ROTULO_SITUACAO } from "@/lib/services/link-aprovacao-
 import { formatarDataHoraPtBr } from "@/lib/utils/date-format"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 import { AcoesUber } from "@/components/uber/acoes-uber"
-import { SoQuemOpera } from "@/components/layout/somente-leitura"
 import { CelulaViagemDoPedido } from "@/components/aprovacao/pagina-aprovacao"
 
 export const metadata: Metadata = { title: "Pedidos de Uber" }
@@ -21,7 +20,7 @@ export const metadata: Metadata = { title: "Pedidos de Uber" }
 const DIAS_NA_LISTA = 30
 
 export default async function UberPage() {
-  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_LEITURA)
+  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_ESCALADOR)
   const pedidos = await buscarSolicitacoesUber(filialId, DIAS_NA_LISTA)
 
   return (
@@ -34,14 +33,12 @@ export default async function UberPage() {
             Últimos {DIAS_NA_LISTA} dias.
           </p>
         </div>
-        <SoQuemOpera>
-          <Link href="/uber/novo">
-            <Button>
-              <PlusCircle className="w-5 h-5 mr-2" />
-              Pedir Uber
-            </Button>
-          </Link>
-        </SoQuemOpera>
+        <Link href="/uber/novo">
+          <Button>
+            <PlusCircle className="w-5 h-5 mr-2" />
+            Pedir Uber
+          </Button>
+        </Link>
       </div>
 
       {pedidos.length === 0 ? (
@@ -50,14 +47,12 @@ export default async function UberPage() {
           titulo="Nenhum pedido"
           descricao="Nenhum Uber pedido nos últimos dias."
           acao={
-            <SoQuemOpera>
-              <Link href="/uber/novo">
-                <Button>
-                  <PlusCircle className="w-4 h-4 mr-2" />
-                  Pedir Uber
-                </Button>
-              </Link>
-            </SoQuemOpera>
+            <Link href="/uber/novo">
+              <Button>
+                <PlusCircle className="w-4 h-4 mr-2" />
+                Pedir Uber
+              </Button>
+            </Link>
           }
         />
       ) : (

@@ -33,7 +33,7 @@ describe("requireSessaoApi", () => {
     await expect(requireSessaoApi()).rejects.toBeInstanceOf(NaoAutorizadoError)
   })
 
-  it("torre (sem filial no cadastro) usa a filial escolhida no menu — as rotas são só leitura", async () => {
+  it("torre (sem filial no cadastro) usa a filial escolhida no menu", async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: { id: "t1", role: "TORRE", filialId: null } } as never)
 
     await expect(requireSessaoApi()).resolves.toMatchObject({ filialId: 5 })

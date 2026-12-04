@@ -2,7 +2,7 @@ import Link from "next/link"
 import type { Metadata } from "next"
 import { BedDouble, PlusCircle } from "lucide-react"
 import { requireSessaoPaginaComFilial } from "@/lib/auth-guard"
-import { PAPEIS_LEITURA } from "@/lib/papeis"
+import { PAPEIS_ESCALADOR } from "@/lib/papeis"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -13,7 +13,6 @@ import { CLASSE_SITUACAO, ROTULO_SITUACAO } from "@/lib/services/link-aprovacao-
 import { formatarDataHoraPtBr } from "@/lib/utils/date-format"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 import { AcoesHotel } from "@/components/hotel/acoes-hotel"
-import { SoQuemOpera } from "@/components/layout/somente-leitura"
 import { CelulaViagemDoPedido } from "@/components/aprovacao/pagina-aprovacao"
 
 export const metadata: Metadata = { title: "Pedidos de hotel" }
@@ -21,7 +20,7 @@ export const metadata: Metadata = { title: "Pedidos de hotel" }
 const DIAS_NA_LISTA = 30
 
 export default async function HotelPage() {
-  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_LEITURA)
+  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_ESCALADOR)
   const pedidos = await buscarSolicitacoesHotel(filialId, DIAS_NA_LISTA)
 
   return (
@@ -34,14 +33,12 @@ export default async function HotelPage() {
             normalmente. Últimos {DIAS_NA_LISTA} dias.
           </p>
         </div>
-        <SoQuemOpera>
-          <Link href="/hotel/novo">
-            <Button>
-              <PlusCircle className="w-5 h-5 mr-2" />
-              Pedir hotel
-            </Button>
-          </Link>
-        </SoQuemOpera>
+        <Link href="/hotel/novo">
+          <Button>
+            <PlusCircle className="w-5 h-5 mr-2" />
+            Pedir hotel
+          </Button>
+        </Link>
       </div>
 
       {pedidos.length === 0 ? (
@@ -50,14 +47,12 @@ export default async function HotelPage() {
           titulo="Nenhum pedido"
           descricao="Nenhum hotel pedido nos últimos dias."
           acao={
-            <SoQuemOpera>
-              <Link href="/hotel/novo">
-                <Button>
-                  <PlusCircle className="w-4 h-4 mr-2" />
-                  Pedir hotel
-                </Button>
-              </Link>
-            </SoQuemOpera>
+            <Link href="/hotel/novo">
+              <Button>
+                <PlusCircle className="w-4 h-4 mr-2" />
+                Pedir hotel
+              </Button>
+            </Link>
           }
         />
       ) : (

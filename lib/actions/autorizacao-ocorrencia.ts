@@ -8,7 +8,7 @@ import { atorDaSessao } from "@/lib/services/auditoria.service"
 import { salvarAutorizacaoOcorrenciaService } from "@/lib/services/autorizacao-ocorrencia"
 import { autorizacaoOcorrenciaSchema } from "@/lib/validation/autorizacao-ocorrencia"
 
-/** "Autorizado por" e "Motivo" de uma ocorrência dos relatórios de jornada — só quem escala (a torre só consulta). */
+/** "Autorizado por" e "Motivo" de uma ocorrência dos relatórios de jornada — só quem escala (Admin, Despachante e a torre). */
 export async function salvarAutorizacaoOcorrencia(dados: unknown): Promise<RespostaAcao> {
   try {
     const { session, filialId } = await requireSessionComFilial(PAPEIS_ESCALADOR)

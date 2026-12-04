@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { BotaoIcone } from "@/components/ui/botao-icone"
-import { useSomenteLeitura } from "@/components/layout/somente-leitura"
 import { salvarAutorizacaoOcorrencia } from "@/lib/actions/autorizacao-ocorrencia"
 import { chamarAcao } from "@/lib/chamar-acao"
 import { formatarDataHoraPtBr } from "@/lib/utils/date-format"
@@ -21,12 +20,10 @@ type Props = {
 
 /**
  * Colunas "Autorizado por" e "Motivo" dos relatórios de jornada, numa célula:
- * mostra o que o escalador registrou e, pra quem opera (a torre só lê), o
- * lápis pra incluir/editar. Os dois campos vazios removem a autorização.
+ * mostra o que o escalador registrou e o lápis pra incluir/editar. Os dois campos vazios removem a autorização.
  */
 export function AutorizacaoOcorrenciaCelula({ ocorrencia, autorizacao }: Props) {
   const router = useRouter()
-  const somenteLeitura = useSomenteLeitura()
   const [pendente, iniciarTransicao] = useTransition()
   const [editando, setEditando] = useState(false)
   const [autorizadoPor, setAutorizadoPor] = useState(autorizacao?.autorizadoPor ?? "")
@@ -115,7 +112,7 @@ export function AutorizacaoOcorrenciaCelula({ ocorrencia, autorizacao }: Props) 
       ) : (
         <span className="text-muted-foreground">—</span>
       )}
-      {!somenteLeitura && <BotaoIcone rotulo={autorizacao ? "Editar autorização" : "Incluir autorização"} icone={Pencil} onClick={abrir} />}
+      <BotaoIcone rotulo={autorizacao ? "Editar autorização" : "Incluir autorização"} icone={Pencil} onClick={abrir} />
     </div>
   )
 }

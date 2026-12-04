@@ -15,7 +15,7 @@ export default async function EditarFrotaPage({ params }: { params: Promise<{ id
     notFound()
   }
 
-  const { filialId, session } = await requireSessaoPaginaComFilial(undefined, { destinoDaTorre: "/frotas" })
+  const { filialId, session } = await requireSessaoPaginaComFilial()
   const verHistorico = veHistorico(session.user.role)
 
   const [frota, historico] = await Promise.all([

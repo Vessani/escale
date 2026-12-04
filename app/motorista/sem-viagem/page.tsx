@@ -3,7 +3,7 @@ import { UserX } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { requireSessaoPaginaComFilial } from "@/lib/auth-guard"
-import { PAPEIS_LEITURA } from "@/lib/papeis"
+import { PAPEIS_ESCALADOR } from "@/lib/papeis"
 import { buscarMotoristasSemViagemNoDia, contarMotoristasAtivos } from "@/lib/queries/motoristas"
 import { prepararJornadaDoMotorista, situacaoDoDia } from "@/lib/services/jornada.service"
 import { buscarCoberturaRelatorioJornada } from "@/lib/queries/filiais"
@@ -28,7 +28,7 @@ function descreverDia(data: Date) {
  * corrente. Os botões gravam a jornada no dia escolhido.
  */
 export default async function MotoristasSemViagemPage({ searchParams }: { searchParams?: Promise<{ dia?: string }> }) {
-  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_LEITURA)
+  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_ESCALADOR)
   const dia: Dia = (await searchParams)?.dia === "hoje" ? "hoje" : "amanha"
   const agora = new Date()
   // Meio-dia do dia escolhido em Brasília: longe da virada, seguro pra projetar e formatar.

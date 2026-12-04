@@ -15,9 +15,7 @@ import { filialDaTorre } from "@/lib/torre"
  * (sem filial) também cai aqui, já que toda rota exposta hoje é operacional,
  * escopada por filial.
  *
- * A torre entra: toda rota daqui é só leitura (GET de listas, relatórios e
- * Excel), na filial que ela escolheu no menu. Rota nova que grave algo
- * precisa barrar a torre.
+ * A torre entra na filial que ela escolheu no menu, como nas actions.
  */
 export async function requireSessaoApi() {
   const session = await getServerSession(authOptions)

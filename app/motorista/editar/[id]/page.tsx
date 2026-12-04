@@ -21,7 +21,7 @@ export default async function EditarMotoristaPage({ params }: { params: Promise<
     notFound()
   }
 
-  const { filialId, session } = await requireSessaoPaginaComFilial(undefined, { destinoDaTorre: "/motorista" })
+  const { filialId, session } = await requireSessaoPaginaComFilial()
   const verHistorico = veHistorico(session.user.role)
 
   const [motorista, clientes, historico, acesso, coberturaRelatorio] = await Promise.all([

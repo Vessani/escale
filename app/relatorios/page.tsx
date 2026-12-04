@@ -13,7 +13,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { requireSessaoPaginaComFilial } from "@/lib/auth-guard"
-import { PAPEIS_LEITURA } from "@/lib/papeis"
+import { PAPEIS_ESCALADOR } from "@/lib/papeis"
 import { buscarIndicadoresDashboard } from "@/lib/queries/dashboard"
 import { buscarRelatorioCircadiano } from "@/lib/queries/circadiano"
 import { buscarEstourosSetimoDia } from "@/lib/queries/estouro-setimo-dia"
@@ -38,7 +38,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams?: 
   const periodoSetimoDia = periodoOuPadrao(undefined, undefined, PERIODO_PADRAO.estouroSetimoDia)
   const periodoCiclo = periodoOuPadrao(undefined, undefined, PERIODO_PADRAO.ciclo72h)
 
-  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_LEITURA)
+  const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_ESCALADOR)
   const [indicadores, circadiano, estourosSetimoDia, alertas, { ciclos }] = await Promise.all([
     buscarIndicadoresDashboard(filialId, periodoIndicadores.de, periodoIndicadores.ate),
     buscarRelatorioCircadiano(filialId, periodoCircadiano.de, periodoCircadiano.ate),
