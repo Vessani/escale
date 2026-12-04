@@ -117,3 +117,34 @@ export class ManutencaoPeriodoInvalidoError extends ErroDeDominio {
     super("MANUTENCAO_PERIODO_INVALIDO", mensagem)
   }
 }
+
+/** Id de filial que não existe (renomear/excluir) — ver filial.service.ts. */
+export class FilialNaoEncontradaError extends ErroDeDominio {
+  constructor() {
+    super("FILIAL_NAO_ENCONTRADA", "Filial não encontrada.")
+  }
+}
+
+/** Já existe outra filial com esse nome (sem diferenciar maiúsculas). */
+export class FilialNomeRepetidoError extends ErroDeDominio {
+  constructor(nome: string) {
+    super("FILIAL_NOME_REPETIDO", `Já existe uma filial chamada "${nome}". Exclua ou renomeie a outra primeiro.`)
+  }
+}
+
+/** Filial com dados ligados a ela não é excluída — a mensagem lista o que ainda tem. */
+export class FilialEmUsoError extends ErroDeDominio {
+  constructor(nome: string, itens: string[]) {
+    super(
+      "FILIAL_EM_USO",
+      `A filial "${nome}" ainda tem ${itens.join(", ")} (contando os já excluídos no sistema). Só dá pra excluir filial vazia.`,
+    )
+  }
+}
+
+/** Sem nenhuma filial o sistema não tem onde operar (a torre, por exemplo, cai em erro). */
+export class UltimaFilialError extends ErroDeDominio {
+  constructor() {
+    super("ULTIMA_FILIAL", "Não dá pra excluir a única filial cadastrada.")
+  }
+}
