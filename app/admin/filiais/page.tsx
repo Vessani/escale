@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { buscarFiliais } from "@/lib/queries/filiais"
 import { formatarDataHoraPtBr } from "@/lib/utils/date-format"
 import CriarFilialForm from "./criar-filial-form"
+import AcoesFilial from "./acoes-filial"
 
 export default async function FiliaisPage() {
   await requireSessaoPagina(["SUPERADMIN"])
@@ -31,6 +32,7 @@ export default async function FiliaisPage() {
               <TableRow>
                 <TableHead>Nome</TableHead>
                 <TableHead>Criada em</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -41,6 +43,9 @@ export default async function FiliaisPage() {
                     <Badge variant="outline" className="tabular-nums">
                       {formatarDataHoraPtBr(filial.criadoEm)}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <AcoesFilial id={filial.id} nome={filial.nome} />
                   </TableCell>
                 </TableRow>
               ))}
