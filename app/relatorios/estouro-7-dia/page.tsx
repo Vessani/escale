@@ -20,7 +20,7 @@ import { MINIMO_HORAS_ENTRE_FOLGAS } from "@/lib/services/alocacao/disponibilida
 import { MAX_DIAS_SEM_FOLGA } from "@/lib/services/dias-sem-folga"
 import type { EstouroSetimoDia } from "@/lib/services/relatorios/jornada-analise"
 import { formatarNomeProprio } from "@/lib/utils/texto"
-import { AutorizacaoOcorrenciaCelula } from "@/components/relatorio/autorizacao-ocorrencia"
+import { AutorizacaoOcorrenciaColunas } from "@/components/relatorio/autorizacao-ocorrencia"
 
 type SearchParamsInput = { de?: string; ate?: string }
 
@@ -88,7 +88,8 @@ export default async function EstouroSetimoDiaPage({ searchParams }: { searchPar
                 <TableHead>Atividade</TableHead>
                 <TableHead>Nº Viagem</TableHead>
                 <TableHead>Frota</TableHead>
-                <TableHead>Autorizado por / Motivo</TableHead>
+                <TableHead>Autorizado por</TableHead>
+                <TableHead>Motivo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -119,9 +120,7 @@ export default async function EstouroSetimoDiaPage({ searchParams }: { searchPar
                   </TableCell>
                   <TableCell className="font-mono">{estouro.numViagem ?? "—"}</TableCell>
                   <TableCell className="font-mono tabular-nums">{textoFrota(estouro.cavalo, estouro.carreta)}</TableCell>
-                  <TableCell>
-                    <AutorizacaoOcorrenciaCelula ocorrencia={estouro.ocorrencia} autorizacao={estouro.autorizacao} />
-                  </TableCell>
+                  <AutorizacaoOcorrenciaColunas ocorrencia={estouro.ocorrencia} autorizacao={estouro.autorizacao} />
                 </TableRow>
               ))}
             </TableBody>

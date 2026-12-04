@@ -17,7 +17,7 @@ import { OPCOES_HORAS_ESTOURO_JORNADA, PERIODO_PADRAO, parseHorasEstouroJornada 
 import { periodoOuPadrao } from "@/lib/relatorios/periodo"
 import { formatarDiaCurto, formatarDuracao, formatarHorarioRelativo } from "@/lib/relatorios/formato"
 import { formatarNomeProprio } from "@/lib/utils/texto"
-import { AutorizacaoOcorrenciaCelula } from "@/components/relatorio/autorizacao-ocorrencia"
+import { AutorizacaoOcorrenciaColunas } from "@/components/relatorio/autorizacao-ocorrencia"
 
 type SearchParamsInput = { de?: string; ate?: string; horas?: string }
 
@@ -87,7 +87,8 @@ export default async function EstouroJornadaPage({ searchParams }: { searchParam
                 <TableHead>Atividade</TableHead>
                 <TableHead>Nº Viagem</TableHead>
                 <TableHead>Frota</TableHead>
-                <TableHead>Autorizado por / Motivo</TableHead>
+                <TableHead>Autorizado por</TableHead>
+                <TableHead>Motivo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -110,9 +111,7 @@ export default async function EstouroJornadaPage({ searchParams }: { searchParam
                   </TableCell>
                   <TableCell className="font-mono">{item.numViagem ?? "—"}</TableCell>
                   <TableCell className="font-mono tabular-nums">{textoFrota(item.cavalo, item.carreta)}</TableCell>
-                  <TableCell>
-                    <AutorizacaoOcorrenciaCelula ocorrencia={item.ocorrencia} autorizacao={item.autorizacao} />
-                  </TableCell>
+                  <AutorizacaoOcorrenciaColunas ocorrencia={item.ocorrencia} autorizacao={item.autorizacao} />
                 </TableRow>
               ))}
             </TableBody>

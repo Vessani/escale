@@ -18,7 +18,7 @@ import { periodoOuPadrao } from "@/lib/relatorios/periodo"
 import { formatarDiaCurto, formatarDuracao, formatarHorarioRelativo } from "@/lib/relatorios/formato"
 import { MINIMO_HORAS_ENTRE_JORNADAS } from "@/lib/services/alocacao/disponibilidade"
 import { formatarNomeProprio } from "@/lib/utils/texto"
-import { AutorizacaoOcorrenciaCelula } from "@/components/relatorio/autorizacao-ocorrencia"
+import { AutorizacaoOcorrenciaColunas } from "@/components/relatorio/autorizacao-ocorrencia"
 
 type SearchParamsInput = { de?: string; ate?: string }
 
@@ -67,7 +67,8 @@ export default async function QuebraIntersticioPage({ searchParams }: { searchPa
                 <TableHead>Atividade</TableHead>
                 <TableHead>Nº Viagem</TableHead>
                 <TableHead>Frota</TableHead>
-                <TableHead>Autorizado por / Motivo</TableHead>
+                <TableHead>Autorizado por</TableHead>
+                <TableHead>Motivo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -89,9 +90,7 @@ export default async function QuebraIntersticioPage({ searchParams }: { searchPa
                   </TableCell>
                   <TableCell className="font-mono">{item.numViagem ?? "—"}</TableCell>
                   <TableCell className="font-mono tabular-nums">{textoFrota(item.cavalo, item.carreta)}</TableCell>
-                  <TableCell>
-                    <AutorizacaoOcorrenciaCelula ocorrencia={item.ocorrencia} autorizacao={item.autorizacao} />
-                  </TableCell>
+                  <AutorizacaoOcorrenciaColunas ocorrencia={item.ocorrencia} autorizacao={item.autorizacao} />
                 </TableRow>
               ))}
             </TableBody>
