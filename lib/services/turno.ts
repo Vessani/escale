@@ -27,13 +27,24 @@ export function turnoDaJornada(inicio: Date): Turno {
 const HORA_MS = 60 * 60 * 1000
 
 /**
+ * Até quantas horas uma viagem é UMA jornada só — e conta só no dia em que
+ * começou, chegue a hora que chegar no dia seguinte (ver
+ * instanteDoUltimoDiaDeJornada). Caso real: o noturno no 6º dia sai às 20:00 e
+ * chega às 08:00 do 7º; a jornada é do 6º dia, e as 35h de folga contam da
+ * chegada (regra de descanso, à parte).
+ */
+const HORAS_MAXIMAS_UMA_JORNADA = 24
+
+/**
  * Instante que cai no último DIA DE JORNADA da viagem (pra projetar o código
- * de jornada daquele dia). A jornada é do dia em que começou: quem sai à noite
- * e chega de madrugada (antes das 04:00, mesma virada do turno) ainda está na
- * jornada do dia anterior — a madrugada não é trabalho no dia seguinte (que
- * pode ser folga). Chegar às 04:00 ou depois já entra no dia seguinte.
+ * de jornada daquele dia). A jornada é do dia em que começou:
+ * - viagem de até HORAS_MAXIMAS_UMA_JORNADA é uma jornada só: o último dia é o
+ *   do início, mesmo chegando de manhã no dia seguinte (que pode ser folga);
+ * - viagem mais longa conta pelo calendário até a chegada, e chegar de
+ *   madrugada (antes das 04:00, mesma virada do turno) ainda é o dia anterior.
  */
 export function instanteDoUltimoDiaDeJornada(inicio: Date, fim: Date): Date {
+  if (fim.getTime() - inicio.getTime() <= HORAS_MAXIMAS_UMA_JORNADA * HORA_MS) return inicio
   const local = (data: Date) => new Date(data.getTime() - OFFSET_BRASILIA_MS)
   const fimLocal = local(fim)
   const inicioLocal = local(inicio)

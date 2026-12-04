@@ -47,6 +47,21 @@ export class MotoristaProdutoNaoAutorizadoError extends ErroDeDominio {
   }
 }
 
+/**
+ * Bloqueio rígido: o principal não tem integração válida (ATIVO e dentro da
+ * validade) com algum cliente da viagem que exige integração — ver
+ * garantirMotoristasValidos (viagem.service.ts). `clientes` já vem legível
+ * ("Nome (SAP 123)").
+ */
+export class MotoristaSemIntegracaoError extends ErroDeDominio {
+  constructor(clientes: string[]) {
+    super(
+      "MOTORISTA_SEM_INTEGRACAO",
+      `Motorista sem integração válida com ${clientes.join(", ")}. Atualize a integração no cadastro do motorista ou escolha outro motorista.`,
+    )
+  }
+}
+
 /** Motorista escolhido não existe na filial da sessão (ou foi excluído) — ver garantirMotoristasValidos. */
 export class MotoristaNaoEncontradoError extends ErroDeDominio {
   constructor() {

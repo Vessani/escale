@@ -13,6 +13,9 @@ vi.mock("@/lib/prisma", () => ({
     motorista: {
       findFirst: vi.fn(),
     },
+    cliente: {
+      findMany: vi.fn(),
+    },
   },
 }))
 
@@ -315,6 +318,94 @@ describe("viagem.service", () => {
   })
 
   describe("criarViagemComAlocacaoService", () => {
+    describe("integração exigida: bloqueio rígido ao gravar (antes só a sugestão olhava)", () => {
+      const comCliente = (sapcode: string) => ({ ...criarViagemInput().entregas[0], sapcode })
+      const viagemCom = (...saps: string[]) => criarViagemInput({ entregas: saps.map(comCliente) })
+      const daqui = (dias: number) => {
+        const data = new Date(Date.now() + dias * 86_400_000)
+        // coluna @db.Date: meia-noite UTC do dia
+        return new Date(`${data.toISOString().slice(0, 10)}T00:00:00Z`)
+      }
+      const motoristaCom = (integracao: Array<{ cliente: string; status: string; dataValidade: Date }>) =>
+        ({ produtosAutorizados: ["CO2"], tipo: "MOTORISTA", integracao }) as never
+
+      beforeEach(() => {
+        vi.mocked(prisma.cliente.findMany).mockResolvedValue([{ nome: "Hospital Central", numeroSap: "4521087" }] as never)
+      })
+
+      it("recusa o motorista escolhido à mão sem integração (nada é gravado) e diz o cliente", async () => {
+        const tx = criarTx()
+        usarTransacaoCom(tx)
+        vi.mocked(prisma.motorista.findFirst).mockResolvedValue(motoristaCom([]))
+
+        await expect(criarViagemComAlocacaoService(FILIAL_ID, viagemCom("4521087"), 7, ATOR)).rejects.toThrow(
+          "Motorista sem integração válida com Hospital Central (SAP 4521087)",
+        )
+        expect(tx.viagem.create).not.toHaveBeenCalled()
+      })
+
+      it("recusa integração ATIVO vencida, e a integrada só no primeiro de dois clientes", async () => {
+        const tx = criarTx()
+        usarTransacaoCom(tx)
+        vi.mocked(prisma.motorista.findFirst).mockResolvedValue(
+          motoristaCom([{ cliente: "4521087", status: "ATIVO", dataValidade: daqui(-2) }]),
+        )
+        await expect(criarViagemComAlocacaoService(FILIAL_ID, viagemCom("4521087"), 7, ATOR)).rejects.toThrow("sem integração válida")
+
+        vi.mocked(prisma.motorista.findFirst).mockResolvedValue(
+          motoristaCom([{ cliente: "4521087", status: "ATIVO", dataValidade: daqui(30) }]),
+        )
+        await expect(criarViagemComAlocacaoService(FILIAL_ID, viagemCom("4521087", "9981234"), 7, ATOR)).rejects.toThrow("SAP 9981234")
+        expect(tx.viagem.create).not.toHaveBeenCalled()
+      })
+
+      it("grava com integração ATIVO válida em todos os clientes, e grava todos os SAP exigidos na viagem", async () => {
+        const tx = criarTx()
+        vi.mocked(tx.viagem.create).mockResolvedValue({ id: 104, motoristaId: 7 })
+        usarTransacaoCom(tx)
+        vi.mocked(prisma.motorista.findFirst).mockResolvedValue(
+          motoristaCom([
+            { cliente: "4521087", status: "ATIVO", dataValidade: daqui(30) },
+            { cliente: "9981234", status: "ATIVO", dataValidade: daqui(30) },
+          ]),
+        )
+
+        await criarViagemComAlocacaoService(FILIAL_ID, viagemCom("4521087", "9981234"), 7, ATOR)
+        expect(vi.mocked(tx.viagem.create).mock.calls[0][0].data.integracaoExigida).toBe("4521087, 9981234")
+      })
+
+      it("viagem sem motorista, ou sem cliente que exija integração, não consulta integração", async () => {
+        const tx = criarTx()
+        vi.mocked(tx.viagem.create).mockResolvedValue({ id: 105, motoristaId: null })
+        usarTransacaoCom(tx)
+        await criarViagemComAlocacaoService(FILIAL_ID, viagemCom("4521087"), null, ATOR)
+
+        vi.mocked(prisma.motorista.findFirst).mockResolvedValue(motoristaCom([]))
+        await criarViagemComAlocacaoService(FILIAL_ID, viagemCom("0"), 7, ATOR)
+        expect(tx.viagem.create).toHaveBeenCalledTimes(2)
+      })
+
+      it("edição: viagem que não saiu cobra também quem já estava; na estrada não trava a edição", async () => {
+        vi.mocked(prisma.viagem.findFirst).mockResolvedValue(null)
+        vi.mocked(prisma.motorista.findFirst).mockResolvedValue(motoristaCom([]))
+        const edicao = { ...viagemCom("4521087"), motoristaId: 7 }
+
+        vi.mocked(prisma.viagem.findUnique).mockResolvedValue({ status: "ALOCADA", motoristaId: 7, motoristaAcompanhanteId: null } as never)
+        await expect(editarViagemService(FILIAL_ID, 1, edicao, ATOR)).rejects.toThrow("sem integração válida")
+
+        const tx = criarTx()
+        vi.mocked(tx.viagem.update).mockResolvedValue({ id: 1, motoristaId: 7 })
+        usarTransacaoCom(tx)
+        vi.mocked(prisma.viagem.findUnique).mockResolvedValue({
+          status: "INICIADA",
+          motoristaId: 7,
+          motoristaAcompanhanteId: null,
+        } as never)
+        await editarViagemService(FILIAL_ID, 1, edicao, ATOR)
+        expect(tx.viagem.update).toHaveBeenCalledTimes(1)
+      })
+    })
+
     it("usa o motoristaId informado sem consultar sugestão automática", async () => {
       const tx = criarTx()
       vi.mocked(tx.viagem.create).mockResolvedValue({ id: 102, motoristaId: 7 })
@@ -368,7 +459,7 @@ describe("viagem.service", () => {
       )
       expect(prisma.motorista.findFirst).toHaveBeenCalledWith({
         where: { id: 7, filialId: FILIAL_ID, deletadoEm: null },
-        select: { produtosAutorizados: true, tipo: true },
+        select: { produtosAutorizados: true, tipo: true, integracao: { select: { cliente: true, status: true, dataValidade: true } } },
       })
     })
   })
@@ -720,7 +811,7 @@ describe("viagem.service", () => {
         )
         expect(prisma.motorista.findFirst).toHaveBeenCalledWith({
           where: { id: 99, filialId: FILIAL_ID, deletadoEm: null },
-          select: { produtosAutorizados: true, tipo: true },
+          select: { produtosAutorizados: true, tipo: true, integracao: { select: { cliente: true, status: true, dataValidade: true } } },
         })
       })
 
@@ -749,7 +840,7 @@ describe("viagem.service", () => {
         // Motorista mantido: só a filial é exigida, não deletadoEm: null.
         expect(prisma.motorista.findFirst).toHaveBeenCalledWith({
           where: { id: 9, filialId: FILIAL_ID },
-          select: { produtosAutorizados: true, tipo: true },
+          select: { produtosAutorizados: true, tipo: true, integracao: { select: { cliente: true, status: true, dataValidade: true } } },
         })
       })
 
@@ -807,7 +898,7 @@ describe("viagem.service", () => {
         ).rejects.toThrow("Motorista não encontrado nesta filial.")
         expect(prisma.motorista.findFirst).toHaveBeenLastCalledWith({
           where: { id: 77, filialId: FILIAL_ID, deletadoEm: null },
-          select: { produtosAutorizados: true, tipo: true },
+          select: { produtosAutorizados: true, tipo: true, integracao: { select: { cliente: true, status: true, dataValidade: true } } },
         })
       })
     })

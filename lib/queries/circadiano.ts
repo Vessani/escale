@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { colunaDateParaLocal } from "@/lib/utils/date-format"
+import { anexarAutorizacoes } from "@/lib/queries/autorizacao-ocorrencia"
+import type { ComAutorizacao } from "@/lib/services/autorizacao-ocorrencia"
 import {
   ocorrenciasPrevistas,
   ocorrenciasRealizadas,
@@ -10,8 +12,8 @@ import {
 const UM_DIA_MS = 24 * 60 * 60 * 1000
 
 type RelatorioCircadiano = {
-  previstas: OcorrenciaCircadiano[]
-  realizadas: OcorrenciaCircadiano[]
+  previstas: ComAutorizacao<OcorrenciaCircadiano>[]
+  realizadas: ComAutorizacao<OcorrenciaCircadiano>[]
   /** Último dia coberto pelo Relatório de Jornada importado (null = nunca importado). */
   relatorioAte: Date | null
 }
@@ -71,9 +73,21 @@ export async function buscarRelatorioCircadiano(filialId: number, de: Date, ate:
   )
   const viagensNoPeriodo = viagens.filter((viagem) => viagem.inicioPrevisto >= de && viagem.inicioPrevisto <= ate)
 
-  return {
-    realizadas: ordenarOcorrencias(ocorrenciasRealizadas(motoristas, jornadasValidas, viagens)),
-    previstas: ordenarOcorrencias(ocorrenciasPrevistas(motoristas, viagensNoPeriodo, relatorioAte), "proximas"),
-    relatorioAte,
-  }
+  // Mesma chave (motorista + dia) no previsto e no realizado: a autorização
+  // dada antes, na viagem agendada, vale pra jornada que de fato aconteceu.
+  const [realizadas, previstas] = await Promise.all([
+    anexarAutorizacoes(
+      filialId,
+      ordenarOcorrencias(ocorrenciasRealizadas(motoristas, jornadasValidas, viagens)),
+      () => "CIRCADIANO",
+      (o) => o.dia,
+    ),
+    anexarAutorizacoes(
+      filialId,
+      ordenarOcorrencias(ocorrenciasPrevistas(motoristas, viagensNoPeriodo, relatorioAte), "proximas"),
+      () => "CIRCADIANO",
+      (o) => o.dia,
+    ),
+  ])
+  return { realizadas, previstas, relatorioAte }
 }

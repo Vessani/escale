@@ -3,13 +3,16 @@ import { NovaViagemInput, EditarViagemInput } from "@/lib/types/types"
 import { buscarMotoristasParaSelect } from "@/lib/queries/motoristas"
 import { buscarNumerosSapQueExigemIntegracao } from "@/lib/queries/clientes"
 import { calcularIntegracaoExigida, motoristaAutorizadoParaProduto, sugerirMotoristaAutomatico } from "./alocacao.service"
-import type { TipoProduto } from "@prisma/client"
+import { integracoesFaltando } from "./alocacao/compatibilidade"
+import { instanteDoUltimoDiaDeJornada } from "./turno"
+import type { StatusViagem, TipoProduto } from "@prisma/client"
 import { marcarInternoQuemSaiuDaEscala, reconciliarFolgaMotoristasNoDiaAtual } from "./folga.service"
 import { registrarAuditoria, type Ator } from "./auditoria.service"
 import { camposTravadosAlterados } from "./trava-chegada"
 import {
   ErroDeDominio,
   MotoristaProdutoNaoAutorizadoError,
+  MotoristaSemIntegracaoError,
   MotoristaNaoEncontradoError,
   MotoristaEmTreinamentoError,
   MotoristaNaoViajaError,
@@ -24,6 +27,9 @@ import { inicioDoDia } from "@/lib/utils/date-format"
 import { prepararJornadaDoMotorista } from "./jornada.service"
 import { STATUS_EM_ANDAMENTO } from "./viagem-status.service"
 import { calcularCanceladoEm, calcularFinalizadoEm, normalizarStatusPorAlocacao, turnoAposMudarHorario } from "./viagem-regras"
+
+/** Viagem que ainda não saiu: o principal que já estava nela também é cobrado da integração ao editar. */
+const STATUS_ANTES_DE_SAIR: StatusViagem[] = ["CRIADA", "ALOCADA", "POSTERGADA"]
 
 /**
  * Sem @unique em numViagem no schema (ver comentário no model Viagem) — a
@@ -53,6 +59,13 @@ type MotoristasDaViagem = {
   produtoExigido: TipoProduto | null | undefined
   /** Quem já estava na viagem antes desta gravação — ver comentário abaixo. */
   atuais?: { principalId: number | null; acompanhanteId: number | null }
+  /**
+   * Integração exigida (Viagem.integracaoExigida, um ou vários SAP Codes) e o
+   * período em que o principal vai fazer a viagem. `revalidarAtual`: cobra
+   * também o principal que já estava na viagem (viagem que ainda não saiu) —
+   * sem isso, quem entra é sempre cobrado e quem já estava, não.
+   */
+  integracao?: { exigida: string | null; inicio: Date; fim: Date; revalidarAtual?: boolean }
 }
 
 /**
@@ -65,7 +78,11 @@ type MotoristasDaViagem = {
  *   só como acompanhante; enchedor não viaja; instrutor e interno podem ir
  *   em qualquer papel quando escolhidos à mão;
  * - o principal precisa estar autorizado pro produto da viagem (bloqueio
- *   rígido, mesmo nível de turno).
+ *   rígido, mesmo nível de turno);
+ * - o principal precisa ter integração válida com TODOS os clientes da viagem
+ *   que exigem integração (bloqueio rígido, como o produto). Antes só a tela
+ *   de sugestão olhava isso: escolher à mão um motorista "fora da regra",
+ *   importar em lote ou trocar o motorista gravava sem integração.
  *
  * Excluído/tipo só são cobrados de quem está ENTRANDO na viagem (diferente
  * de `atuais`): editar uma viagem antiga cujo motorista foi excluído ou
@@ -73,17 +90,27 @@ type MotoristasDaViagem = {
  * Filial e produto valem sempre.
  */
 export async function garantirMotoristasValidos(filialId: number, dados: MotoristasDaViagem) {
-  const { principalId, acompanhanteId, produtoExigido, atuais } = dados
+  const { principalId, acompanhanteId, produtoExigido, atuais, integracao } = dados
 
   if (principalId) {
-    const principal = await buscarMotoristaDaFilial(filialId, principalId, principalId !== atuais?.principalId)
+    const entrando = principalId !== atuais?.principalId
+    const principal = await buscarMotoristaDaFilial(filialId, principalId, entrando)
 
-    if (principalId !== atuais?.principalId && !podeSerPrincipal(principal.tipo)) {
+    if (entrando && !podeSerPrincipal(principal.tipo)) {
       throw principal.tipo === "ENCHEDOR" ? new MotoristaNaoViajaError() : new MotoristaEmTreinamentoError()
     }
 
     if (produtoExigido && !motoristaAutorizadoParaProduto(principal.produtosAutorizados, produtoExigido)) {
       throw new MotoristaProdutoNaoAutorizadoError()
+    }
+
+    if (integracao?.exigida && (entrando || integracao.revalidarAtual)) {
+      const faltando = integracoesFaltando(
+        principal.integracao,
+        integracao.exigida,
+        instanteDoUltimoDiaDeJornada(integracao.inicio, integracao.fim),
+      )
+      if (faltando.length > 0) throw new MotoristaSemIntegracaoError(await descreverClientes(faltando))
     }
   }
 
@@ -97,10 +124,20 @@ export async function garantirMotoristasValidos(filialId: number, dados: Motoris
   }
 }
 
+/** "Nome (SAP 123)" de cada SAP Code, pela tabela de clientes; o código puro quando o cliente não está cadastrado. */
+async function descreverClientes(numerosSap: string[]): Promise<string[]> {
+  const clientes = await prisma.cliente.findMany({
+    where: { numeroSap: { in: numerosSap }, deletadoEm: null },
+    select: { nome: true, numeroSap: true },
+  })
+  const nomes = new Map(clientes.map((cliente) => [cliente.numeroSap, cliente.nome]))
+  return numerosSap.map((sap) => (nomes.has(sap) ? `${nomes.get(sap)} (SAP ${sap})` : `SAP ${sap}`))
+}
+
 async function buscarMotoristaDaFilial(filialId: number, id: number, exigirAtivo: boolean) {
   const motorista = await prisma.motorista.findFirst({
     where: { id, filialId, ...(exigirAtivo ? { deletadoEm: null } : {}) },
-    select: { produtosAutorizados: true, tipo: true },
+    select: { produtosAutorizados: true, tipo: true, integracao: { select: { cliente: true, status: true, dataValidade: true } } },
   })
 
   if (!motorista) {
@@ -126,7 +163,11 @@ async function inserirViagem(
   ator: Ator | null,
 ) {
   await garantirNumViagemDisponivel(filialId, dados.numViagem)
-  await garantirMotoristasValidos(filialId, { principalId: motoristaId, produtoExigido: dados.produto })
+  await garantirMotoristasValidos(filialId, {
+    principalId: motoristaId,
+    produtoExigido: dados.produto,
+    integracao: { exigida: integracaoNecessaria, inicio: dados.inicioPrevisto as Date, fim: dados.fimPrevisto as Date },
+  })
 
   const avisoFrotaIndisponivel = await calcularAvisoFrotaIndisponivel(
     filialId,
@@ -275,6 +316,15 @@ export async function editarViagemService(filialId: number, idViagem: number, da
     acompanhanteId: acompanhanteIdFinal,
     produtoExigido: dados.produto,
     atuais: { principalId: viagemAtual.motoristaId, acompanhanteId: viagemAtual.motoristaAcompanhanteId },
+    integracao: {
+      exigida: integracaoNecessaria,
+      inicio: dados.inicioPrevisto as Date,
+      fim: dados.fimPrevisto as Date,
+      // Viagem que ainda não saiu: quem já estava nela também precisa da
+      // integração (venceu, ou a viagem ganhou um cliente que exige). Na
+      // estrada ou encerrada, editar não pode travar por isso.
+      revalidarAtual: STATUS_ANTES_DE_SAIR.includes(statusFinal),
+    },
   })
   const avisoFrotaIndisponivel = await calcularAvisoFrotaIndisponivel(
     filialId,

@@ -1,5 +1,6 @@
 import { encontrarJornadaAnterior } from "../jornada.service"
 import { descansoMinimoNecessarioApos, fimEfetivoViagem, viagemBloqueiaAgenda, viagemDesmentidaPeloRelatorio } from "./disponibilidade"
+import { instanteDoUltimoDiaDeJornada } from "../turno"
 import type { MotoristaParaAlocacao, ViagemParaDisponibilidade } from "./tipos"
 
 /**
@@ -19,11 +20,12 @@ type DescansoAntesDaViagem = {
   inicioPermitido: Date
 }
 
-type TrabalhoAnterior = { inicio: Date; fim: Date }
+/** `ultimoDia`: o último dia de jornada desse trabalho — decide 11h ou 35h (ver descansoMinimoNecessarioApos). */
+type TrabalhoAnterior = { ultimoDia: Date; fim: Date }
 
 /**
  * Quando o motorista parou de trabalhar pela última vez antes de `inicioViagem`
- * (e quando aquele trabalho começou — no relatório, o dia da jornada):
+ * (e o último dia de jornada daquele trabalho — no relatório, o dia da linha):
  * o mais tarde entre o fim de jornada do relatório importado (dado real do
  * rastreador) e o fim efetivo das viagens dele que começaram antes — viagem
  * finalizada conta a partir da finalização (ver fimEfetivoViagem), as demais
@@ -34,7 +36,7 @@ type TrabalhoAnterior = { inicio: Date; fim: Date }
  */
 function encontrarTrabalhoAnterior(motorista: MotoristaParaDescanso, inicioViagem: Date, viagemId?: number): TrabalhoAnterior | null {
   const jornada = encontrarJornadaAnterior(motorista.registrosJornada, inicioViagem)
-  let maisRecente: TrabalhoAnterior | null = jornada && { inicio: jornada.dia, fim: jornada.fim }
+  let maisRecente: TrabalhoAnterior | null = jornada && { ultimoDia: jornada.dia, fim: jornada.fim }
 
   for (const viagem of motorista.viagens ?? []) {
     if (viagem.id === viagemId || !viagemBloqueiaAgenda(viagem)) continue
@@ -43,7 +45,7 @@ function encontrarTrabalhoAnterior(motorista: MotoristaParaDescanso, inicioViage
 
     const fim = fimEfetivoViagem(viagem)
     if (!maisRecente || fim > maisRecente.fim) {
-      maisRecente = { inicio: new Date(viagem.inicioPrevisto), fim }
+      maisRecente = { ultimoDia: instanteDoUltimoDiaDeJornada(new Date(viagem.inicioPrevisto), fim), fim }
     }
   }
 
@@ -79,8 +81,8 @@ export function calcularDescansoAntesDaViagem(
     return null
   }
 
-  const { inicio, fim: fimTrabalhoAnterior } = trabalhoAnterior
-  const minimoHoras = descansoMinimoNecessarioApos(motorista, inicio, fimTrabalhoAnterior, hoje)
+  const { ultimoDia, fim: fimTrabalhoAnterior } = trabalhoAnterior
+  const minimoHoras = descansoMinimoNecessarioApos(motorista, ultimoDia, hoje)
 
   return {
     fimTrabalhoAnterior,

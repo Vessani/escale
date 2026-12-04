@@ -1,5 +1,6 @@
 import { TipoProduto, Turno } from "@prisma/client"
 import { descansoMinimoNecessarioApos, filtrarMotoristasDisponiveisNoPeriodo, periodosConflitamComDescanso } from "./disponibilidade"
+import { instanteDoUltimoDiaDeJornada } from "../turno"
 import { filtrarMotoristasCompativeis } from "./priorizacao"
 import type { ContextoCompatibilidade, MotoristaComAgenda } from "./tipos"
 
@@ -70,7 +71,11 @@ export function sugerirAlocacoesEmLote(
       atribuicoesTentativas.some((atribuicao) => {
         if (atribuicao.motoristaId !== motorista.id) return false
 
-        const minimoHoras = descansoMinimoNecessarioApos(atribuicao.motorista, atribuicao.inicio, atribuicao.fim, hoje)
+        const minimoHoras = descansoMinimoNecessarioApos(
+          atribuicao.motorista,
+          instanteDoUltimoDiaDeJornada(atribuicao.inicio, atribuicao.fim),
+          hoje,
+        )
         return periodosConflitamComDescanso(viagem.inicioPrevisto, viagem.fimPrevisto, atribuicao.inicio, atribuicao.fim, minimoHoras)
       })
 

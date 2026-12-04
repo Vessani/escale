@@ -3,6 +3,7 @@ import { Prisma, Turno } from "@prisma/client"
 import { fimDoDia, inicioDoDia } from "@/lib/utils/date-format"
 import { motoristasSemProdutoAutorizado } from "@/lib/services/produto.service"
 import { HORA_INICIO_TURNO_DIA } from "@/lib/services/turno"
+import { viagemEhTrabalhoNoDia } from "@/lib/services/jornada.service"
 import { completarHistoricoComAncora, filtroJanelaJornada, inicioJanelaJornada } from "./jornada-historico"
 
 /**
@@ -42,13 +43,15 @@ export function filtroViagemAtiva(agora: Date) {
 }
 
 /**
- * Viagem que é trabalho do motorista NO DIA: começa nele, ou vem de antes e
- * passa das 04:00 — quem chega de madrugada ainda está na jornada do dia
- * anterior (ver instanteDoUltimoDiaDeJornada). CANCELADA nunca conta.
- * FINALIZADA conta: encerrar a viagem não apaga o dia trabalhado. Quem veio de
- * antes só conta se o fim real chegou até o dia (ver fimEfetivoViagem). Fonte única de
- * "atividade no dia": reconciliarFolgaMotoristasNoDiaAtual e a tela de
- * motoristas sem viagem.
+ * PRÉ-FILTRO, no banco, das viagens que podem ser trabalho do motorista NO
+ * DIA: começam nele, ou vêm de antes e passam das 04:00. Inclui de mais: a
+ * viagem de uma jornada só (até 24h) que vem de antes nunca é trabalho no dia
+ * (o noturno que sai no 6º dia e chega de manhã no 7º está de folga no 7º), e
+ * isso o banco não sabe medir. Quem consulta confirma cada uma com
+ * viagemEhTrabalhoNoDia (jornada.service.ts), selecionando
+ * SELECT_VIAGEM_ATIVIDADE. CANCELADA nunca conta; FINALIZADA conta pelo fim
+ * efetivo. Usado por reconciliarFolgaMotoristasNoDiaAtual, pela trava de folga
+ * do calendário e pela tela de motoristas sem viagem.
  */
 export function filtroAtividadeNoDia(dia: Date) {
   const inicioDia = inicioDoDia(dia)
@@ -63,6 +66,9 @@ export function filtroAtividadeNoDia(dia: Date) {
     ],
   } satisfies Prisma.ViagemWhereInput
 }
+
+/** O que viagemEhTrabalhoNoDia precisa de cada viagem do pré-filtro filtroAtividadeNoDia. */
+export const SELECT_VIAGEM_ATIVIDADE = { inicioPrevisto: true, fimPrevisto: true, status: true, finalizadoEm: true } as const
 
 export const SELECT_VIAGEM_AGENDA = {
   id: true,
@@ -177,20 +183,16 @@ export async function buscarMotoristasParaSelect(filialId: number, turnoDaViagem
 
 /**
  * Motoristas ativos sem trabalho no dia de referência (nem como principal,
- * nem como acompanhante) — ver filtroAtividadeNoDia. Aqui é pra listar todo
- * mundo de uma vez, em vez de reconciliar um motorista específico.
+ * nem como acompanhante) — ver filtroAtividadeNoDia/viagemEhTrabalhoNoDia.
+ * Aqui é pra listar todo mundo de uma vez, em vez de reconciliar um motorista
+ * específico.
  */
 export async function buscarMotoristasSemViagemNoDia(filialId: number, dataReferencia = new Date()) {
   const atividadeNoDia = filtroAtividadeNoDia(dataReferencia)
 
   const desde = inicioJanelaJornada(dataReferencia)
   const motoristas = await prisma.motorista.findMany({
-    where: {
-      deletadoEm: null,
-      filialId,
-      viagens: { none: atividadeNoDia },
-      viagensComoAcompanhante: { none: atividadeNoDia },
-    },
+    where: { deletadoEm: null, filialId },
     select: {
       id: true,
       nome: true,
@@ -202,11 +204,17 @@ export async function buscarMotoristasSemViagemNoDia(filialId: number, dataRefer
         select: { data: true, codigo: true },
         orderBy: { data: "asc" },
       },
+      viagens: { where: atividadeNoDia, select: SELECT_VIAGEM_ATIVIDADE },
+      viagensComoAcompanhante: { where: atividadeNoDia, select: SELECT_VIAGEM_ATIVIDADE },
     },
     orderBy: { nome: "asc" },
   })
 
-  return completarHistoricoComAncora(motoristas, desde)
+  const semViagem = motoristas.flatMap(({ viagens, viagensComoAcompanhante, ...motorista }) =>
+    [...viagens, ...viagensComoAcompanhante].some((viagem) => viagemEhTrabalhoNoDia(viagem, dataReferencia)) ? [] : [motorista],
+  )
+
+  return completarHistoricoComAncora(semViagem, desde)
 }
 
 export async function contarMotoristasAtivos(filialId: number) {

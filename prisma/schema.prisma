@@ -146,6 +146,7 @@
     estourosJornada  EstouroJornada[]
     solicitacoesUber SolicitacaoUber[]
     solicitacoesHotel SolicitacaoHotel[]
+    autorizacoesOcorrencia AutorizacaoOcorrencia[]
   }
 
   model Viagem {
@@ -382,6 +383,7 @@
     estourosJornada EstouroJornada[]
     solicitacoesUber SolicitacaoUber[]
     solicitacoesHotel SolicitacaoHotel[]
+    autorizacoesOcorrencia AutorizacaoOcorrencia[]
     /** Acesso do próprio motorista (área "Minhas viagens"), se o despacho criou. */
     acesso          Usuario?
 
@@ -850,4 +852,41 @@
     @@index([filialId, criadoEm])
     @@index([motoristaId])
     @@index([viagemId])
+  }
+
+
+  // Ocorrência dos relatórios de jornada que o escalador justificou à mão:
+  // quem autorizou e por quê. Uma linha por ocorrência, identificada por
+  // tipo + motorista + `referencia` (ver referenciaDaOcorrencia em
+  // lib/services/autorizacao-ocorrencia.ts): o dia da jornada (estouro de
+  // jornada, 7º dia, folga curta, circadiano), o início do ciclo (72h) ou o
+  // início da jornada que quebrou o interstício. Independe do pedido de
+  // estouro pelo link (EstouroJornada), que continua aparecendo à parte.
+  enum TipoOcorrenciaJornada {
+    ESTOURO_JORNADA
+    SETIMO_DIA
+    FOLGA_CURTA
+    CICLO_72H
+    QUEBRA_INTERSTICIO
+    CIRCADIANO
+  }
+
+  model AutorizacaoOcorrencia {
+    id                Int                   @id @default(autoincrement())
+    filialId          Int
+    filial            Filial                @relation(fields: [filialId], references: [id])
+    motoristaId       Int
+    motorista         Motorista             @relation(fields: [motoristaId], references: [id], onDelete: Cascade)
+    tipo              TipoOcorrenciaJornada
+    referencia        DateTime              @db.Timestamp(6)
+    autorizadoPor     String                @db.VarChar(80)
+    motivo            String                @db.VarChar(300)
+    // Denormalizado, como na auditoria: quem registrou por último.
+    registradoPorId   String?
+    registradoPorNome String?
+    criadoEm          DateTime              @default(now())
+    atualizadoEm      DateTime              @updatedAt
+
+    @@unique([filialId, tipo, motoristaId, referencia])
+    @@index([filialId, tipo, referencia])
   }
