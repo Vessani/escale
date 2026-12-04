@@ -6,6 +6,8 @@ vi.mock("@/lib/prisma", () => ({
       findMany: vi.fn(),
       findFirst: vi.fn(),
     },
+    // Âncora do histórico (completarHistoricoComAncora): nenhuma.
+    $queryRaw: vi.fn().mockResolvedValue([]),
   },
 }))
 
@@ -25,18 +27,50 @@ import {
 const FILIAL_ID = 3
 
 describe("buscarMotoristasSemViagemNoDia", () => {
-  it("usa a mesma definição de atividade no dia da reconciliação de folga, com viagem finalizada contando", async () => {
+  const bsb = (iso: string) => new Date(`${iso}-03:00`)
+  const dia = bsb("2026-10-06T12:00:00")
+  const motorista = (id: number, viagens: unknown[], viagensComoAcompanhante: unknown[] = []) => ({
+    id,
+    nome: `M${id}`,
+    seva: null,
+    turno: "NOITE",
+    tipo: "MOTORISTA",
+    registrosJornada: [],
+    viagens,
+    viagensComoAcompanhante,
+  })
+  const viagem = (inicio: string, fim: string) => ({
+    inicioPrevisto: bsb(inicio),
+    fimPrevisto: bsb(fim),
+    status: "ALOCADA",
+    finalizadoEm: null,
+  })
+
+  it("pré-filtra no banco com a mesma definição de atividade da reconciliação de folga, com viagem finalizada contando", async () => {
     vi.mocked(prisma.motorista.findMany).mockResolvedValue([])
-    const dia = new Date("2026-10-06T12:00:00-03:00")
 
     await buscarMotoristasSemViagemNoDia(FILIAL_ID, dia)
 
     const filtro = filtroAtividadeNoDia(dia)
     expect(filtro.OR.map((grupo) => grupo.status)).toContain("FINALIZADA")
-    expect(vi.mocked(prisma.motorista.findMany).mock.calls[0][0]?.where).toMatchObject({
-      viagens: { none: filtro },
-      viagensComoAcompanhante: { none: filtro },
+    expect(vi.mocked(prisma.motorista.findMany).mock.calls[0][0]?.select).toMatchObject({
+      viagens: { where: filtro },
+      viagensComoAcompanhante: { where: filtro },
     })
+  })
+
+  it("confirma no código: o noturno que chegou hoje de manhã (viagem de uma jornada) está sem viagem hoje", async () => {
+    vi.mocked(prisma.motorista.findMany).mockResolvedValue([
+      motorista(1, [viagem("2026-10-05T20:00:00", "2026-10-06T08:00:00")]),
+      motorista(2, [viagem("2026-10-06T08:00:00", "2026-10-06T18:00:00")]),
+      motorista(3, [], [viagem("2026-10-06T20:00:00", "2026-10-07T06:00:00")]),
+      motorista(4, []),
+    ] as never)
+
+    const resultado = await buscarMotoristasSemViagemNoDia(FILIAL_ID, dia)
+
+    expect(resultado.map((m) => m.id)).toEqual([1, 4])
+    expect(resultado[0]).not.toHaveProperty("viagens")
   })
 })
 

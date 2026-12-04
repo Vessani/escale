@@ -125,6 +125,7 @@ describe("trocarMotoristaDaViagem", () => {
       principalId: 4,
       produtoExigido: "OXIGENIO",
       atuais: { principalId: 7, acompanhanteId: 8 },
+      integracao: expect.objectContaining({ inicio: dados().trocadoEm }),
     })
 
     vi.mocked(garantirMotoristasValidos).mockRejectedValueOnce(new MotoristaEmTreinamentoError())

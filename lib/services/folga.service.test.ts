@@ -159,9 +159,26 @@ describe("folga.service", () => {
       const naoSai = await reconciliar([{ id: 5, codigoHoje: 7, viagens: [daNoiteDeOntem] }], [daNoiteDeOntem], hoje)
       expect(naoSai.registroJornada.upsert).not.toHaveBeenCalled()
 
-      // Já se a chegada passa das 04:00, é trabalho no dia: sai da folga.
-      const chegaDepois = { ...daNoiteDeOntem, fimPrevisto: bsb("2026-10-06T06:00:00") }
-      const sai = await reconciliar([{ id: 5, codigoHoje: 7, viagens: [chegaDepois] }], [chegaDepois], hoje)
+      // Viagem de uma jornada (até 24h) que chega de manhã também é do dia de
+      // ontem: finalizar o noturno na manhã da folga não apaga a folga.
+      const chegaDeManha = { ...daNoiteDeOntem, fimPrevisto: bsb("2026-10-06T08:00:00") }
+      const continuaDeFolga = await reconciliar([{ id: 5, codigoHoje: 7, viagens: [chegaDeManha] }], [chegaDeManha], hoje)
+      expect(continuaDeFolga.registroJornada.upsert).not.toHaveBeenCalled()
+
+      const finalizadaDeManha = { ...chegaDeManha, status: "FINALIZADA", finalizadoEm: bsb("2026-10-06T09:00:00") }
+      const finalizou = await reconciliar(
+        [{ id: 5, codigoHoje: 7, viagens: [finalizadaDeManha] }],
+        [finalizadaDeManha],
+        bsb("2026-10-06T09:05:00"),
+      )
+      expect(finalizou.registroJornada.upsert).not.toHaveBeenCalled()
+    })
+
+    it("viagem de mais de 24h que vem de ontem e passa das 04:00 de hoje tira da folga", async () => {
+      const hoje = bsb("2026-10-06T12:00:00")
+      const longa = viagemEm(bsb("2026-10-05T08:00:00"), bsb("2026-10-06T10:00:00"), { status: "INICIADA" })
+
+      const sai = await reconciliar([{ id: 5, codigoHoje: 7, viagens: [longa] }], [longa], hoje)
       expect(sai.registroJornada.upsert).toHaveBeenCalledTimes(1)
     })
 

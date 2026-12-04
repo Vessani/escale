@@ -2,18 +2,19 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { NovoMotoristaInput, EditarMotoristaInput } from "@/lib/types/types"
 import { ErroDeDominio } from "@/lib/errors"
-import { filtroAtividadeNoDia } from "@/lib/queries/motoristas"
+import { SELECT_VIAGEM_ATIVIDADE, filtroAtividadeNoDia } from "@/lib/queries/motoristas"
 import { dataParaColunaDate, inicioDoDia } from "@/lib/utils/date-format"
 import { registrarAuditoria, type Ator } from "./auditoria.service"
 import { CODIGO_FOLGA } from "./codigo-jornada"
-import { prepararJornadaDoMotorista, situacaoDoDia } from "./jornada.service"
+import { prepararJornadaDoMotorista, situacaoDoDia, viagemEhTrabalhoNoDia } from "./jornada.service"
 
 /** Escalado não folga no dia: quem escala precisa tirar da viagem primeiro. */
 async function garantirQuePodeFolgar(tx: Prisma.TransactionClient, idMotorista: number, dia: Date) {
-  const viagensNoDia = await tx.viagem.count({
+  const candidatas = await tx.viagem.findMany({
     where: { AND: [filtroAtividadeNoDia(dia), { OR: [{ motoristaId: idMotorista }, { motoristaAcompanhanteId: idMotorista }] }] },
+    select: SELECT_VIAGEM_ATIVIDADE,
   })
-  if (viagensNoDia > 0) {
+  if (candidatas.some((viagem) => viagemEhTrabalhoNoDia(viagem, dia))) {
     throw new ErroDeDominio(
       "FOLGA_COM_VIAGEM",
       "Motorista escalado nesse dia não pode ficar de folga. Marque Interno ou tire ele da viagem.",

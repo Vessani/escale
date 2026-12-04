@@ -9,6 +9,8 @@ import {
   calcularFolgaAteIdeal,
   calcularHorarioIdealChegada,
   calcularIntegracaoExigida,
+  integracoesDaViagem,
+  integracoesFaltando,
   calcularAvisoDescanso,
   calcularDescansoAntesDaViagem,
   filtrarMotoristasCompativeis,
@@ -98,9 +100,69 @@ describe("alocacao.service", () => {
       expect(calcularIntegracaoExigida([{ sapcode: "4521087" }], SAP_CODES_TESTE)).toBe("4521087")
     })
 
-    it("retorna o SAP Code da primeira entrega que bate com um cliente que exige integração", () => {
-      const resultado = calcularIntegracaoExigida([{ sapcode: "0" }, { sapcode: "4521087" }, { sapcode: "9981234" }], SAP_CODES_TESTE)
-      expect(resultado).toBe("4521087")
+    it("retorna TODOS os SAP Codes que exigem integração, na ordem das entregas e sem repetir", () => {
+      const resultado = calcularIntegracaoExigida(
+        [{ sapcode: "0" }, { sapcode: "4521087" }, { sapcode: "9981234" }, { sapcode: "4521087" }, { sapcode: null }],
+        SAP_CODES_TESTE,
+      )
+      expect(resultado).toBe("4521087, 9981234")
+    })
+  })
+
+  describe("integração: viagem com vários clientes e validade", () => {
+    const bsb = (iso: string) => new Date(`${iso}-03:00`)
+    const hoje = bsb("2026-12-03T00:00:00")
+    const integ = (cliente: string, validade: string, status: StatusIntegracao = "ATIVO") => ({
+      cliente,
+      status,
+      dataValidade: new Date(`${validade}T00:00:00Z`), // coluna @db.Date
+    })
+    const contexto = (parcial = {}) => ({
+      turnoViagem: "MANHA" as const,
+      diasViagem: 1,
+      dataInicioViagem: bsb("2026-12-05T08:00:00"),
+      fimViagem: bsb("2026-12-05T18:00:00"),
+      integracaoExigida: "111, 222",
+      hoje,
+      ...parcial,
+    })
+
+    it("integracoesDaViagem lê um ou vários códigos (inclusive o formato antigo, de um só)", () => {
+      expect(integracoesDaViagem(null)).toEqual([])
+      expect(integracoesDaViagem("111")).toEqual(["111"])
+      expect(integracoesDaViagem("111, 222,222 , ")).toEqual(["111", "222"])
+    })
+
+    it("integrado só no primeiro cliente: barrado pelo segundo", () => {
+      const motorista = criarMotorista({ integracao: [integ("111", "2027-01-01")] })
+      expect(motivoForaDaRegra(motorista, contexto())).toBe("Sem integração válida (222)")
+      expect(
+        motoristaEhCompativel(criarMotorista({ integracao: [integ("111", "2027-01-01"), integ("222", "2027-01-01")] }), contexto()),
+      ).toBe(true)
+    })
+
+    it("ATIVO mas vencida, PENDENTE ou INATIVO não valem", () => {
+      expect(integracoesFaltando([integ("111", "2026-12-04")], "111", bsb("2026-12-05T08:00:00"))).toEqual(["111"])
+      expect(integracoesFaltando([integ("111", "2027-01-01", "PENDENTE")], "111", bsb("2026-12-05T08:00:00"))).toEqual(["111"])
+      expect(integracoesFaltando([integ("111", "2027-01-01", "INATIVO")], "111", bsb("2026-12-05T08:00:00"))).toEqual(["111"])
+      // vence no próprio dia: vale até 23:59 de Brasília
+      expect(integracoesFaltando([integ("111", "2026-12-05")], "111", bsb("2026-12-05T23:00:00"))).toEqual([])
+      // compara o cliente sem diferença de caixa/espaço
+      expect(integracoesFaltando([{ ...integ("abc1", "2027-01-01"), cliente: " ABC1 " }], "abc1", bsb("2026-12-05T08:00:00"))).toEqual([])
+    })
+
+    it("viagem de vários dias: a integração precisa valer até o último dia de jornada", () => {
+      const venceNoMeio = criarMotorista({ integracao: [integ("111", "2026-12-06")] })
+      const varios = contexto({ integracaoExigida: "111", diasViagem: 3, fimViagem: bsb("2026-12-07T18:00:00") })
+      expect(motivoForaDaRegra(venceNoMeio, varios)).toBe("Sem integração válida (111)")
+      // uma jornada só (chega de manhã no dia seguinte): basta valer no dia do início
+      const noturna = contexto({
+        integracaoExigida: "111",
+        dataInicioViagem: bsb("2026-12-06T20:00:00"),
+        fimViagem: bsb("2026-12-07T07:00:00"),
+      })
+      expect(integracoesFaltando(venceNoMeio.integracao, "111", bsb("2026-12-06T20:00:00"))).toEqual([])
+      expect(motivoForaDaRegra({ ...venceNoMeio, turno: "MANHA" }, { ...noturna, turnoViagem: "MANHA" })).toBeNull()
     })
   })
 
@@ -126,7 +188,7 @@ describe("alocacao.service", () => {
       expect(motivoForaDaRegra(criarMotorista({ produtosAutorizados: [] }), contexto({ produtoExigido: "NITROGENIO" }))).toBe(
         "Produto não autorizado",
       )
-      expect(motivoForaDaRegra(criarMotorista({}), contexto({ integracaoExigida: "2001" }))).toBe("Sem integração válida")
+      expect(motivoForaDaRegra(criarMotorista({}), contexto({ integracaoExigida: "2001" }))).toBe("Sem integração válida (2001)")
     })
   })
 
@@ -157,9 +219,63 @@ describe("alocacao.service", () => {
       expect(motivoForaDaRegra(noturno, contexto("2026-10-05T22:00:00", "2026-10-06T03:59:00"))).toBeNull()
     })
 
-    it("entra na manhã do dia da folga, ou começa no dia da folga: não cabe", () => {
-      expect(motivoForaDaRegra(noturno, contexto("2026-10-05T20:00:00", "2026-10-06T04:30:00"))).toBe("Folga em 06/10 (fim da viagem)")
+    it("viagem de uma jornada (até 24h) que chega de manhã no dia da folga: cabe, é a jornada do 6º dia", () => {
+      expect(motivoForaDaRegra(noturno, contexto("2026-10-05T20:00:00", "2026-10-06T04:30:00"))).toBeNull()
+      expect(motivoForaDaRegra(noturno, contexto("2026-10-05T20:00:00", "2026-10-06T08:00:00"))).toBeNull()
+      expect(motivoForaDaRegra(noturno, contexto("2026-10-05T19:00:00", "2026-10-06T19:00:00"))).toBeNull()
+    })
+
+    it("começa no dia da folga, ou passa de 24h e entra no dia da folga: não cabe", () => {
       expect(motivoForaDaRegra(noturno, contexto("2026-10-06T01:00:00", "2026-10-06T03:00:00"))).toBe("Folga em 06/10")
+      expect(motivoForaDaRegra(noturno, contexto("2026-10-05T19:00:00", "2026-10-06T19:01:00"))).toBe("Folga em 06/10 (fim da viagem)")
+    })
+  })
+
+  describe("noturno no 6º dia: caso real do relatório de jornada", () => {
+    // 04/12 = 5º dia (relatório: 04/12 19:00 → 05/12 07:00), 05/12 = 6º, 06/12 = folga.
+    // Viagem do 6º dia: 05/12 20:00 → 06/12 08:00.
+    const bsb = (iso: string) => new Date(`${iso}-03:00`)
+    const hoje = bsb("2026-12-05T10:00:00")
+    const noturno = criarMotorista({
+      turno: "NOITE",
+      registrosJornada: [
+        { data: bsb("2026-12-03T00:00:00"), codigo: 4, fimJornada: bsb("2026-12-04T07:00:00") },
+        { data: bsb("2026-12-04T00:00:00"), codigo: 5, fimJornada: bsb("2026-12-05T07:00:00") },
+      ],
+    })
+    const contexto = {
+      turnoViagem: "NOITE" as const,
+      diasViagem: 2,
+      dataInicioViagem: bsb("2026-12-05T20:00:00"),
+      fimViagem: bsb("2026-12-06T08:00:00"),
+      integracaoExigida: null,
+      hoje,
+    }
+
+    it("cabe na regra (a chegada no dia 06 é da jornada do 6º dia)", () => {
+      expect(motivoForaDaRegra(noturno, contexto)).toBeNull()
+    })
+
+    it("a jornada do 5º dia que termina às 07:00 do dia seguinte exige 11h, não 35h", () => {
+      expect(calcularDescansoAntesDaViagem(noturno, contexto.dataInicioViagem, hoje)?.minimoHoras).toBe(11)
+      expect(motivoIndisponivel({ ...noturno, viagens: [] }, contexto.dataInicioViagem, contexto.fimViagem, hoje)).toBeNull()
+    })
+
+    it("é sugerido automaticamente", () => {
+      expect(sugerirMotoristaAutomatico([{ ...noturno, viagens: [] }], contexto.fimViagem, contexto)?.id).toBe(noturno.id)
+    })
+
+    it("depois da viagem do 6º dia, as 35h contam da chegada", () => {
+      const comViagem = {
+        ...noturno,
+        viagens: [{ id: 9, status: "ALOCADA" as const, inicioPrevisto: contexto.dataInicioViagem, fimPrevisto: contexto.fimViagem }],
+      }
+      // 06/12 08:00 + 35h = 07/12 19:00 → viagem a partir de 07/12 20:00
+      expect(calcularDescansoAntesDaViagem(comViagem, bsb("2026-12-07T20:00:00"), hoje)?.minimoHoras).toBe(35)
+      expect(motivoIndisponivel(comViagem, bsb("2026-12-07T19:59:00"), bsb("2026-12-08T07:00:00"), hoje)).toMatch(
+        /^Descanso até 07\/12 19:00/,
+      )
+      expect(motivoIndisponivel(comViagem, bsb("2026-12-07T20:00:00"), bsb("2026-12-08T07:00:00"), hoje)).toBeNull()
     })
   })
 
@@ -377,13 +493,28 @@ describe("alocacao.service", () => {
       expect(calcularDescansoAntesDaViagem(motorista, proximaInicio, hoje)?.minimoHoras).toBe(35)
     })
 
-    it("chegar às 04:00 ou depois já é trabalho no dia seguinte", () => {
+    it("viagem de uma jornada que chega de manhã continua sendo do 5º dia (11h)", () => {
       const motorista = {
         ...criarMotorista({ registrosJornada: [noDia("2026-10-05", 5)] }),
         viagens: [daNoite(bsb("2026-10-06T04:00:00"))],
       }
 
-      expect(calcularDescansoAntesDaViagem(motorista, proximaInicio, hoje)?.minimoHoras).toBe(35)
+      expect(calcularDescansoAntesDaViagem(motorista, proximaInicio, hoje)?.minimoHoras).toBe(11)
+    })
+
+    it("viagem de mais de 24h que chega às 04:00 ou depois já é trabalho no dia seguinte (35h)", () => {
+      const motorista = {
+        ...criarMotorista({ registrosJornada: [noDia("2026-10-05", 5)] }),
+        viagens: [daNoite(bsb("2026-10-06T20:01:00"))],
+      }
+
+      expect(calcularDescansoAntesDaViagem(motorista, bsb("2026-10-08T20:00:00"), hoje)?.minimoHoras).toBe(35)
+    })
+
+    it("jornada do relatório que termina de manhã no dia seguinte conta no dia dela", () => {
+      const motorista = criarMotorista({ registrosJornada: [noDia("2026-10-05", 5, bsb("2026-10-06T07:00:00"))] })
+
+      expect(calcularDescansoAntesDaViagem(motorista, proximaInicio, hoje)?.minimoHoras).toBe(11)
     })
 
     it("viagem que começa e termina na mesma madrugada fica no próprio dia", () => {
@@ -607,9 +738,12 @@ describe("alocacao.service", () => {
           hoje: hojeBrasilia,
         })
 
-      // Chegada de madrugada ainda é a jornada do 6º dia; a partir das 04:00 já é o 7º (folga).
+      // Viagem de uma jornada (até 24h) é do 6º dia, chegue a hora que chegar;
+      // passando de 24h entra no 7º (folga).
       expect(saindoNoSextoDiaAsOito("2026-07-09T02:00:00-03:00")).toBe(true)
-      expect(saindoNoSextoDiaAsOito("2026-07-09T05:00:00-03:00")).toBe(false)
+      expect(saindoNoSextoDiaAsOito("2026-07-09T05:00:00-03:00")).toBe(true)
+      expect(saindoNoSextoDiaAsOito("2026-07-09T20:00:00-03:00")).toBe(true)
+      expect(saindoNoSextoDiaAsOito("2026-07-09T20:30:00-03:00")).toBe(false)
 
       expect(
         motoristaEhCompativel(motoristaNoSextoDia, {

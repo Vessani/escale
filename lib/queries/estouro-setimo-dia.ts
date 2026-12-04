@@ -9,6 +9,8 @@ import {
   type SetimoDiaTrabalhado,
 } from "@/lib/services/relatorios/jornada-analise"
 import { carregarDadosJornada } from "@/lib/queries/relatorios/jornada"
+import { anexarAutorizacoes } from "@/lib/queries/autorizacao-ocorrencia"
+import type { ComAutorizacao } from "@/lib/services/autorizacao-ocorrencia"
 
 const UM_DIA_MS = 24 * 60 * 60 * 1000
 
@@ -91,7 +93,13 @@ async function buscarSetimosDiasTrabalhados(filialId: number, de: Date, ate: Dat
  * Estouro de 7º dia no período: dias em que o motorista trabalhou o 7º dia
  * seguido (ou mais) e folgas depois do 6º dia menores que 35h.
  */
-export async function buscarEstourosSetimoDia(filialId: number, de: Date, ate: Date): Promise<EstouroSetimoDia[]> {
+export async function buscarEstourosSetimoDia(filialId: number, de: Date, ate: Date): Promise<ComAutorizacao<EstouroSetimoDia>[]> {
   const [setimos, dados] = await Promise.all([buscarSetimosDiasTrabalhados(filialId, de, ate), carregarDadosJornada(filialId, de, ate)])
-  return juntarEstourosSetimoDia(setimos, folgasSemanaisCurtas(dados.motoristas, dados.jornadas, dados.viagens, de, ate))
+  const estouros = juntarEstourosSetimoDia(setimos, folgasSemanaisCurtas(dados.motoristas, dados.jornadas, dados.viagens, de, ate))
+  return anexarAutorizacoes(
+    filialId,
+    estouros,
+    (e) => e.tipo,
+    (e) => e.dia,
+  )
 }

@@ -9,7 +9,7 @@ import {
   ehDiaDeTrabalho,
 } from "./codigo-jornada"
 import { MAX_DIAS_SEM_FOLGA } from "./dias-sem-folga"
-import { HORA_INICIO_TURNO_DIA } from "./turno"
+import { instanteDoUltimoDiaDeJornada } from "./turno"
 
 const DIAS_NO_CICLO_JORNADA = 7
 
@@ -317,10 +317,13 @@ type ViagemNoDia = {
 }
 
 /**
- * A viagem é trabalho do motorista no dia? Mesma regra de filtroAtividadeNoDia
- * (lib/queries/motoristas.ts), que faz isto no banco: começa no dia, ou vem de
- * antes e passa das 04:00 (chegar de madrugada ainda é o dia anterior);
- * finalizada vale pelo fim efetivo; cancelada nunca.
+ * A viagem é trabalho do motorista no dia? Começa no dia, ou vem de antes e o
+ * último dia de jornada dela (ver instanteDoUltimoDiaDeJornada) chega a ele:
+ * viagem de uma jornada só (até 24h) nunca é trabalho no dia seguinte — o
+ * noturno que sai no 6º dia e chega de manhã no 7º está de folga no 7º; a
+ * viagem mais longa é, a partir das 04:00. Finalizada vale pelo fim efetivo;
+ * cancelada nunca. filtroAtividadeNoDia (lib/queries/motoristas.ts) é só o
+ * pré-filtro do banco: quem consulta confirma com esta função.
  */
 export function viagemEhTrabalhoNoDia(viagem: ViagemNoDia, dia: Date): boolean {
   if (viagem.status === "CANCELADA") return false
@@ -330,11 +333,10 @@ export function viagemEhTrabalhoNoDia(viagem: ViagemNoDia, dia: Date): boolean {
   if (inicio > fimDoDia(dia)) return false
   if (inicio >= inicioDia) return true
 
-  const inicioDaJornada = inicioDia.getTime() + HORA_INICIO_TURNO_DIA * 60 * 60 * 1000
-  if (viagem.status === "FINALIZADA") {
-    return Boolean(viagem.finalizadoEm) && new Date(viagem.finalizadoEm as Date | string).getTime() >= inicioDaJornada
-  }
-  return new Date(viagem.fimPrevisto).getTime() >= inicioDaJornada
+  if (viagem.status === "FINALIZADA" && !viagem.finalizadoEm) return false
+  const fim = new Date((viagem.status === "FINALIZADA" ? viagem.finalizadoEm : viagem.fimPrevisto) as Date | string)
+  if (fim < inicio) return false
+  return instanteDoUltimoDiaDeJornada(inicio, fim) >= inicioDia
 }
 
 export function obterStatusJornada(codigo: number): StatusJornada {

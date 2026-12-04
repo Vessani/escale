@@ -155,9 +155,21 @@ describe("jornada.service", () => {
         expect(viagemEhTrabalhoNoDia(viagem("2026-10-07T08:00:00", "2026-10-07T18:00:00"), dia06)).toBe(false)
       })
 
-      it("chegar de madrugada ainda é o dia anterior; às 04:00 já é o dia", () => {
+      it("viagem de uma jornada (até 24h) que vem de ontem nunca é trabalho hoje, chegue a hora que chegar", () => {
         expect(viagemEhTrabalhoNoDia(viagem("2026-10-05T20:00:00", "2026-10-06T03:59:00"), dia06)).toBe(false)
-        expect(viagemEhTrabalhoNoDia(viagem("2026-10-05T20:00:00", "2026-10-06T04:00:00"), dia06)).toBe(true)
+        expect(viagemEhTrabalhoNoDia(viagem("2026-10-05T20:00:00", "2026-10-06T08:00:00"), dia06)).toBe(false)
+        expect(viagemEhTrabalhoNoDia(viagem("2026-10-05T20:00:00", "2026-10-06T20:00:00"), dia06)).toBe(false)
+        expect(
+          viagemEhTrabalhoNoDia(viagem("2026-10-05T20:00:00", "2026-10-06T08:00:00", "FINALIZADA", bsb("2026-10-06T09:00:00")), dia06),
+        ).toBe(false)
+      })
+
+      it("viagem de mais de 24h: chegar de madrugada ainda é o dia anterior; às 04:00 já é o dia", () => {
+        expect(viagemEhTrabalhoNoDia(viagem("2026-10-04T20:00:00", "2026-10-06T03:59:00"), dia06)).toBe(false)
+        expect(viagemEhTrabalhoNoDia(viagem("2026-10-04T20:00:00", "2026-10-06T04:00:00"), dia06)).toBe(true)
+        expect(viagemEhTrabalhoNoDia(viagem("2026-10-05T20:00:00", "2026-10-06T20:01:00"), dia06)).toBe(true)
+        // atravessa o dia inteiro
+        expect(viagemEhTrabalhoNoDia(viagem("2026-10-05T08:00:00", "2026-10-07T18:00:00"), dia06)).toBe(true)
       })
 
       it("prevista pra ontem, finalizada hoje: o trabalho foi até hoje", () => {

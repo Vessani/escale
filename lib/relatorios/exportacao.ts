@@ -9,8 +9,8 @@ import {
   buscarViagensComAviso,
   buscarViagensPontualidade,
 } from "@/lib/queries/relatorios/operacao"
-import { painelPorMotorista, quebrasDeIntersticio } from "@/lib/services/relatorios/jornada-analise"
-import { carregarCiclos72h, carregarEstourosDeJornada } from "@/lib/queries/relatorios/estouros"
+import { painelPorMotorista } from "@/lib/services/relatorios/jornada-analise"
+import { carregarCiclos72h, carregarEstourosDeJornada, carregarQuebrasDeIntersticio } from "@/lib/queries/relatorios/estouros"
 import {
   TOLERANCIA_SAIDA_MINUTOS,
   analisarPontualidade,
@@ -29,6 +29,7 @@ import { formatarReais } from "@/lib/utils/dinheiro"
 import type { OcorrenciaCircadiano } from "@/lib/services/circadiano.service"
 import { ROTULO_RESPONSAVEL, ROTULO_SITUACAO, ROTULO_VEICULO, descreverTipo, situacaoManutencao } from "@/lib/services/manutencao-regras"
 import { aba, type AbaPronta, type Coluna } from "@/lib/excel/planilha"
+import type { AutorizacaoDoEscalador, ComAutorizacao } from "@/lib/services/autorizacao-ocorrencia"
 import { PERIODO_PADRAO, parseDiasIntegracao, parseHorasAlertaCiclo, parseHorasEstouroJornada } from "./catalogo"
 import { descreverAutorizacoes, formatarDiaCompleto, formatarDuracao, rotuloTurno } from "./formato"
 import { HORAS_LIMITE_CICLO } from "@/lib/services/relatorios/jornada-analise"
@@ -54,6 +55,14 @@ function colunasAtividade<
   ]
 }
 
+/** Colunas "Autorizado por" e "Motivo" que o escalador preenche em cada ocorrência dos relatórios de jornada. */
+function colunasAutorizacaoEscalador<T extends { autorizacao: AutorizacaoDoEscalador | null }>(): Coluna<T>[] {
+  return [
+    { titulo: "Autorizado por", valor: (l) => l.autorizacao?.autorizadoPor ?? "", largura: 24 },
+    { titulo: "Motivo", valor: (l) => l.autorizacao?.motivo ?? "", largura: 48 },
+  ]
+}
+
 function periodoDaUrl(params: URLSearchParams, padrao: PeriodoPadrao): Periodo | null {
   return resolverPeriodo(params.get("de") ?? undefined, params.get("ate") ?? undefined, padrao)
 }
@@ -71,8 +80,8 @@ function comPeriodo(
   }
 }
 
-function abaCircadiano(nomeAba: string, titulo: string, subtitulo: string, ocorrencias: OcorrenciaCircadiano[]) {
-  return aba<OcorrenciaCircadiano>({
+function abaCircadiano(nomeAba: string, titulo: string, subtitulo: string, ocorrencias: ComAutorizacao<OcorrenciaCircadiano>[]) {
+  return aba<ComAutorizacao<OcorrenciaCircadiano>>({
     nome: nomeAba,
     titulo,
     subtitulo,
@@ -87,7 +96,8 @@ function abaCircadiano(nomeAba: string, titulo: string, subtitulo: string, ocorr
       { titulo: "Fim", valor: (o) => o.fim, tipo: "dataHora" },
       { titulo: "Limite", valor: (o) => o.limite, tipo: "hora" },
       { titulo: "Passou", valor: (o) => formatarDuracao(o.minutosExcedidos) },
-      ...colunasAtividade<OcorrenciaCircadiano>(),
+      ...colunasAtividade<ComAutorizacao<OcorrenciaCircadiano>>(),
+      ...colunasAutorizacaoEscalador<ComAutorizacao<OcorrenciaCircadiano>>(),
     ],
   })
 }
@@ -243,14 +253,14 @@ export const EXPORTADORES_RELATORIO: Record<string, Exportador> = {
           { titulo: "Início", valor: (e) => e.inicio, tipo: "dataHora" },
           { titulo: "Fim", valor: (e) => e.fim, tipo: "dataHora" },
           ...colunasAtividade<Estouro>(),
+          ...colunasAutorizacaoEscalador<Estouro>(),
         ],
       }),
     ]
   }),
 
   "quebra-intersticio": comPeriodo(PERIODO_PADRAO.quebraIntersticio, "quebra-intersticio", async (filialId, periodo) => {
-    const dados = await carregarDadosJornada(filialId, periodo.de, periodo.ate)
-    const ocorrencias = quebrasDeIntersticio(dados.motoristas, dados.jornadas, dados.viagens, periodo.de, periodo.ate)
+    const ocorrencias = await carregarQuebrasDeIntersticio(filialId, periodo)
     type Ocorrencia = (typeof ocorrencias)[number]
     return [
       aba<Ocorrencia>({
@@ -273,6 +283,7 @@ export const EXPORTADORES_RELATORIO: Record<string, Exportador> = {
           { titulo: "Descansou", valor: (o) => formatarDuracao(o.descansoMinutos) },
           { titulo: "Faltou", valor: (o) => formatarDuracao(o.faltaramMinutos) },
           ...colunasAtividade<Ocorrencia>(),
+          ...colunasAutorizacaoEscalador<Ocorrencia>(),
         ],
       }),
     ]
@@ -302,8 +313,9 @@ export const EXPORTADORES_RELATORIO: Record<string, Exportador> = {
           { titulo: "Fim", valor: (o) => o.fim, tipo: "dataHora" },
           { titulo: "Duração", valor: (o) => formatarDuracao(o.duracaoMinutos) },
           { titulo: "Passou", valor: (o) => formatarDuracao(o.excedenteMinutos) },
-          { titulo: "Autorizado por", valor: (o) => descreverAutorizacoes(o.autorizacoes), largura: 48 },
+          { titulo: "Pedido pelo link", valor: (o) => descreverAutorizacoes(o.autorizacoes), largura: 48 },
           ...colunasAtividade<Ocorrencia>(),
+          ...colunasAutorizacaoEscalador<Ocorrencia>(),
         ],
       }),
     ]
@@ -343,6 +355,7 @@ export const EXPORTADORES_RELATORIO: Record<string, Exportador> = {
             largura: 48,
           },
           ...colunasAtividade<Ciclo>(),
+          ...colunasAutorizacaoEscalador<Ciclo>(),
         ],
       }),
     ]

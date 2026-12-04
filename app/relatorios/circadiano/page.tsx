@@ -19,10 +19,12 @@ import { formatarDiaCompleto, formatarDiaCurto, formatarHorarioRelativo } from "
 import { formatarExcedente, type OcorrenciaCircadiano } from "@/lib/services/circadiano.service"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 import { formatarDataHoraPtBr, formatarHoraLocal } from "@/lib/utils/date-format"
+import { AutorizacaoOcorrenciaCelula } from "@/components/relatorio/autorizacao-ocorrencia"
+import type { ComAutorizacao } from "@/lib/services/autorizacao-ocorrencia"
 
 type SearchParamsInput = { de?: string; ate?: string }
 
-function TabelaOcorrencias({ ocorrencias }: { ocorrencias: OcorrenciaCircadiano[] }) {
+function TabelaOcorrencias({ ocorrencias }: { ocorrencias: ComAutorizacao<OcorrenciaCircadiano>[] }) {
   return (
     <MolduraTabela>
       <Table>
@@ -37,6 +39,7 @@ function TabelaOcorrencias({ ocorrencias }: { ocorrencias: OcorrenciaCircadiano[
             <TableHead>Atividade</TableHead>
             <TableHead>Nº Viagem</TableHead>
             <TableHead>Frota</TableHead>
+            <TableHead>Autorizado por / Motivo</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -60,6 +63,9 @@ function TabelaOcorrencias({ ocorrencias }: { ocorrencias: OcorrenciaCircadiano[
               </TableCell>
               <TableCell className="font-mono">{ocorrencia.numViagem ?? "—"}</TableCell>
               <TableCell className="font-mono tabular-nums">{textoFrota(ocorrencia.cavalo, ocorrencia.carreta)}</TableCell>
+              <TableCell>
+                <AutorizacaoOcorrenciaCelula ocorrencia={ocorrencia.ocorrencia} autorizacao={ocorrencia.autorizacao} />
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

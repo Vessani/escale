@@ -2,7 +2,7 @@ import { TipoProduto } from "@prisma/client"
 import { colunaDateParaLocal, fimDoDia, formatarDiaMes, inicioDoDia } from "@/lib/utils/date-format"
 import { ROTULO_CODIGO_PARADO } from "../codigo-jornada"
 import { situacaoDoDia } from "../jornada.service"
-import type { ContextoCompatibilidade, MotoristaParaAlocacao } from "./tipos"
+import type { ContextoCompatibilidade, IntegracaoBase, MotoristaParaAlocacao } from "./tipos"
 import { podeSerPrincipal } from "../tipo-motorista"
 import { MAX_DIAS_SEM_FOLGA } from "../dias-sem-folga"
 import { instanteDoUltimoDiaDeJornada } from "../turno"
@@ -34,6 +34,9 @@ export function calcularDiasDisponiveis(codigo: number) {
   return MAX_DIAS_CONSECUTIVOS - codigo + 1
 }
 
+/** Separador dos SAP Codes em Viagem.integracaoExigida quando a viagem tem mais de um cliente que exige integração. */
+const SEPARADOR_INTEGRACOES = ", "
+
 /**
  * `numerosSapQueExigemIntegracao` é o conjunto de numeroSap dos clientes com
  * exigeIntegracao: true — ver buscarNumerosSapQueExigemIntegracao
@@ -41,33 +44,64 @@ export function calcularDiasDisponiveis(codigo: number) {
  * O casamento com a entrega é pelo SAP Code (Entrega.sapcode), não pelo nome
  * do cliente: o nome é digitado de forma inconsistente, o SAP Code é a chave
  * estável que também identifica o cliente no cadastro (Cliente.numeroSap).
- * O valor retornado — gravado em Viagem.integracaoExigida — é o próprio SAP
- * Code encontrado.
+ *
+ * Devolve TODOS os SAP Codes da viagem que exigem integração, sem repetir, na
+ * ordem das entregas e separados por vírgula — é o valor gravado em
+ * Viagem.integracaoExigida (ver integracoesDaViagem). Antes devolvia só o
+ * primeiro: numa viagem com dois clientes que exigem integração, o motorista
+ * integrado só no primeiro passava direto pelo segundo.
  */
-export function calcularIntegracaoExigida(entregas: Array<{ sapcode: string }>, numerosSapQueExigemIntegracao: Set<string>) {
+export function calcularIntegracaoExigida(entregas: Array<{ sapcode: string | null }>, numerosSapQueExigemIntegracao: Set<string>) {
+  const exigidas = new Set<string>()
   for (const entrega of entregas) {
-    const sapCode = entrega.sapcode.trim()
-    if (sapCode && numerosSapQueExigemIntegracao.has(sapCode)) {
-      return sapCode
-    }
+    const sapCode = (entrega.sapcode ?? "").trim()
+    if (sapCode && numerosSapQueExigemIntegracao.has(sapCode)) exigidas.add(sapCode)
   }
 
-  return null
+  return exigidas.size > 0 ? [...exigidas].join(SEPARADOR_INTEGRACOES) : null
 }
 
-function temIntegracaoValida(motorista: MotoristaParaAlocacao, cliente: string, dataInicioViagem: Date) {
-  const clienteNormalizado = normalizarCliente(cliente)
+/** SAP Codes gravados em Viagem.integracaoExigida (um ou vários — ver calcularIntegracaoExigida). */
+export function integracoesDaViagem(integracaoExigida: string | null | undefined): string[] {
+  if (!integracaoExigida) return []
+  return [
+    ...new Set(
+      integracaoExigida
+        .split(",")
+        .map((codigo) => codigo.trim())
+        .filter(Boolean),
+    ),
+  ]
+}
 
-  return motorista.integracao.some((integracao) => {
-    const validade = new Date(integracao.dataValidade)
-    const fimValidadeBrasilia = fimDoDia(colunaDateParaLocal(validade))
+/**
+ * Clientes (SAP Code) exigidos pela viagem em que o motorista NÃO tem
+ * integração válida: ATIVO e com validade até o último dia de jornada da
+ * viagem (`ultimoDiaDeJornada`, ver instanteDoUltimoDiaDeJornada) — a
+ * integração que vence no meio da viagem não cobre a entrega. Integração
+ * PENDENTE/INATIVO não vale, nem a ATIVO vencida. [] = pode ir.
+ */
+export function integracoesFaltando(
+  integracoes: readonly IntegracaoBase[],
+  integracaoExigida: string | null | undefined,
+  ultimoDiaDeJornada: Date,
+): string[] {
+  return integracoesDaViagem(integracaoExigida).filter(
+    (cliente) =>
+      !integracoes.some((integracao) => {
+        const fimValidadeBrasilia = fimDoDia(colunaDateParaLocal(new Date(integracao.dataValidade)))
+        return (
+          normalizarCliente(integracao.cliente) === normalizarCliente(cliente) &&
+          integracao.status === "ATIVO" &&
+          fimValidadeBrasilia >= ultimoDiaDeJornada
+        )
+      }),
+  )
+}
 
-    return (
-      normalizarCliente(integracao.cliente) === clienteNormalizado &&
-      integracao.status === "ATIVO" &&
-      fimValidadeBrasilia >= dataInicioViagem
-    )
-  })
+/** Último dia de jornada da viagem do contexto: o fim real quando há, senão o início (viagem de uma jornada). */
+function ultimoDiaDeJornadaDoContexto(contexto: ContextoCompatibilidade): Date {
+  return contexto.fimViagem ? instanteDoUltimoDiaDeJornada(contexto.dataInicioViagem, contexto.fimViagem) : contexto.dataInicioViagem
 }
 
 /**
@@ -162,8 +196,9 @@ export function motivoForaDaRegra(motorista: MotoristaParaAlocacao, contexto: Co
     return "Produto não autorizado"
   }
 
-  if (contexto.integracaoExigida && !temIntegracaoValida(motorista, contexto.integracaoExigida, contexto.dataInicioViagem)) {
-    return "Sem integração válida"
+  const semIntegracao = integracoesFaltando(motorista.integracao, contexto.integracaoExigida, ultimoDiaDeJornadaDoContexto(contexto))
+  if (semIntegracao.length > 0) {
+    return `Sem integração válida (${semIntegracao.join(SEPARADOR_INTEGRACOES)})`
   }
 
   return null

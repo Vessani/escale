@@ -66,12 +66,18 @@ export async function trocarMotoristaDaViagem(
   })
   if (!novo) throw new ErroDeDominio("MOTORISTA_NAO_ENCONTRADO", "Motorista substituto não encontrado no cadastro.")
   // Mesmas regras de qualquer alocação: quem assume como principal precisa
-  // poder viajar como principal (não enchedor, não em treinamento) e estar
-  // autorizado pro produto da viagem.
+  // poder viajar como principal (não enchedor, não em treinamento), estar
+  // autorizado pro produto da viagem e ter integração com os clientes dela,
+  // válida da troca até o fim da viagem.
   await garantirMotoristasValidos(filialId, {
     principalId: novo.id,
     produtoExigido: viagem.produto,
     atuais: { principalId: anteriorId, acompanhanteId: viagem.motoristaAcompanhanteId },
+    integracao: {
+      exigida: viagem.integracaoExigida,
+      inicio: dados.trocadoEm,
+      fim: dados.trocadoEm > viagem.fimPrevisto ? dados.trocadoEm : viagem.fimPrevisto,
+    },
   })
 
   validarKmDoRegistro(dados.km, viagem.kmInicial, "Km da troca")

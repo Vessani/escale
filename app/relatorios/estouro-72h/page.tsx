@@ -21,6 +21,7 @@ import { HORAS_LIMITE_CICLO } from "@/lib/services/relatorios/jornada-analise"
 import { MINIMO_HORAS_ENTRE_FOLGAS } from "@/lib/services/alocacao/disponibilidade"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 import { cn } from "@/lib/utils"
+import { AutorizacaoOcorrenciaCelula } from "@/components/relatorio/autorizacao-ocorrencia"
 
 export const metadata = { title: "Estouro de 72h" }
 
@@ -94,6 +95,7 @@ export default async function Estouro72hPage({ searchParams }: { searchParams?: 
                 <TableHead>Folga de {MINIMO_HORAS_ENTRE_FOLGAS}h</TableHead>
                 <TableHead>Estouros autorizados</TableHead>
                 <TableHead>Última atividade</TableHead>
+                <TableHead>Autorizado por / Motivo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -164,6 +166,9 @@ export default async function Estouro72hPage({ searchParams }: { searchParams?: 
                       <span className="mt-1 block font-mono text-xs text-muted-foreground">
                         {c.numViagem ?? textoFrota(c.cavalo, c.carreta)}
                       </span>
+                    </TableCell>
+                    <TableCell>
+                      <AutorizacaoOcorrenciaCelula ocorrencia={c.ocorrencia} autorizacao={c.autorizacao} />
                     </TableCell>
                   </TableRow>
                 )

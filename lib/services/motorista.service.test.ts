@@ -27,13 +27,18 @@ function criarTx() {
     motorista: { create: vi.fn(), update: vi.fn(), findUniqueOrThrow: vi.fn() },
     registroJornada: { upsert: vi.fn() },
     registroAuditoria: { create: vi.fn() },
-    viagem: { count: vi.fn().mockResolvedValue(0) },
+    viagem: { findMany: vi.fn().mockResolvedValue([]) },
   }
 }
 
 type Tx = ReturnType<typeof criarTx>
 
 /** Faz `prisma.$transaction(callback)` invocar `callback(tx)` — o cast contorna a assinatura real (sobrecarregada) do Prisma, que não importa aqui. */
+/** Uma viagem que começa no instante dado: trabalho naquele dia (ver viagemEhTrabalhoNoDia). */
+function viagemNoDia(inicio = new Date()) {
+  return { inicioPrevisto: inicio, fimPrevisto: new Date(inicio.getTime() + 8 * 3_600_000), status: "ALOCADA", finalizadoEm: null }
+}
+
 function usarTransacaoCom(tx: Tx) {
   vi.mocked(prisma.$transaction).mockImplementation(((callback: (tx: Tx) => unknown) => Promise.resolve(callback(tx))) as never)
 }
@@ -194,7 +199,7 @@ describe("motorista.service", () => {
 
     it("não deixa dar folga pelo cadastro a quem está escalado hoje", async () => {
       const tx = comHistorico(3)
-      vi.mocked(tx.viagem.count).mockResolvedValue(1)
+      vi.mocked(tx.viagem.findMany).mockResolvedValue([viagemNoDia()] as never)
 
       await expect(editarMotoristaService(FILIAL_ID, 5, dados(7), ATOR)).rejects.toThrow("não pode ficar de folga")
       expect(tx.motorista.update).not.toHaveBeenCalled()
@@ -271,13 +276,13 @@ describe("motorista.service", () => {
     it("não deixa marcar Folga em dia com viagem, como principal ou acompanhante", async () => {
       const tx = criarTx()
       vi.mocked(tx.motorista.findUniqueOrThrow).mockResolvedValue({ id: 3 })
-      vi.mocked(tx.viagem.count).mockResolvedValue(1)
+      vi.mocked(tx.viagem.findMany).mockResolvedValue([viagemNoDia()] as never)
       usarTransacaoCom(tx)
 
       await expect(registrarJornadaNoDiaService(FILIAL_ID, 3, new Date(), 7, ATOR)).rejects.toThrow("não pode ficar de folga")
 
       expect(tx.registroJornada.upsert).not.toHaveBeenCalled()
-      const filtro = vi.mocked(tx.viagem.count).mock.calls[0][0] as { where: { AND: Array<{ OR: unknown[] }> } }
+      const filtro = vi.mocked(tx.viagem.findMany).mock.calls[0][0] as { where: { AND: Array<{ OR: unknown[] }> } }
       expect(filtro.where.AND[1].OR).toEqual([{ motoristaId: 3 }, { motoristaAcompanhanteId: 3 }])
     })
 
@@ -288,7 +293,7 @@ describe("motorista.service", () => {
       usarTransacaoCom(tx)
 
       await registrarJornadaNoDiaService(FILIAL_ID, 3, new Date(), 7, ATOR)
-      vi.mocked(tx.viagem.count).mockResolvedValue(1)
+      vi.mocked(tx.viagem.findMany).mockResolvedValue([viagemNoDia()] as never)
       await registrarJornadaNoDiaService(FILIAL_ID, 3, new Date(), 10, ATOR)
 
       expect(tx.registroJornada.upsert).toHaveBeenCalledTimes(2)

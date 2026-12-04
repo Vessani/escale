@@ -37,7 +37,7 @@ function serializarViagens(
     diasViagem: viagem.diasViagem,
     inicioPrevisto: new Date(viagem.inicioPrevisto),
     fimPrevisto: new Date(viagem.fimPrevisto),
-    integracaoExigida: viagem.integracaoExigida ?? calcularIntegracaoExigida(viagem.entregas, numerosSapQueExigemIntegracao),
+    integracaoExigida: calcularIntegracaoExigida(viagem.entregas, numerosSapQueExigemIntegracao),
     produtoExigido: viagem.produto,
   }))
 
@@ -62,7 +62,7 @@ function serializarViagens(
       turno: viagem.turno,
       produto: viagem.produto,
       motoristaId: viagem.motoristaId,
-      integracaoExigida: viagem.integracaoExigida ?? calcularIntegracaoExigida(viagem.entregas, numerosSapQueExigemIntegracao),
+      integracaoExigida: calcularIntegracaoExigida(viagem.entregas, numerosSapQueExigemIntegracao),
       entregas: viagem.entregas.map((entrega: EntregaBase) => ({
         id: entrega.id,
         dataEntrega: new Date(entrega.dataEntrega).toISOString(),

@@ -32,12 +32,20 @@ describe("instanteDoUltimoDiaDeJornada", () => {
   const bsb = (iso: string) => new Date(`${iso}-03:00`)
   const dia = (data: Date) => new Date(data.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
-  it("chegada de madrugada (antes das 04:00) conta no dia anterior", async () => {
+  it("viagem de até 24h é uma jornada só: conta no dia em que começou", async () => {
     const { instanteDoUltimoDiaDeJornada } = await import("./turno")
     expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-05T20:00:00"), bsb("2026-10-06T03:00:00")))).toBe("2026-10-05")
-    expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-05T20:00:00"), bsb("2026-10-06T03:59:00")))).toBe("2026-10-05")
-    // 04:00 em diante já é trabalho no dia seguinte
-    expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-05T20:00:00"), bsb("2026-10-06T04:00:00")))).toBe("2026-10-06")
+    expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-05T20:00:00"), bsb("2026-10-06T04:00:00")))).toBe("2026-10-05")
+    expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-05T20:00:00"), bsb("2026-10-06T08:00:00")))).toBe("2026-10-05")
+    // exatamente 24h ainda é uma jornada; 1 minuto a mais já conta pelo calendário
+    expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-05T20:00:00"), bsb("2026-10-06T20:00:00")))).toBe("2026-10-05")
+    expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-05T20:00:00"), bsb("2026-10-06T20:01:00")))).toBe("2026-10-06")
+  })
+
+  it("viagem de mais de 24h: chegada de madrugada (antes das 04:00) conta no dia anterior", async () => {
+    const { instanteDoUltimoDiaDeJornada } = await import("./turno")
+    expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-04T20:00:00"), bsb("2026-10-06T03:59:00")))).toBe("2026-10-05")
+    expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-04T20:00:00"), bsb("2026-10-06T04:00:00")))).toBe("2026-10-06")
     // começou de madrugada no próprio dia: o dia é esse
     expect(dia(instanteDoUltimoDiaDeJornada(bsb("2026-10-06T01:00:00"), bsb("2026-10-06T03:00:00")))).toBe("2026-10-06")
     // viagem de vários dias chegando de madrugada: último dia é a véspera da chegada

@@ -143,6 +143,18 @@ describe("montarOpcoesDaEdicao — lista acompanhando o formulário antes de sal
 
   it("integração exigida sai das entregas quando a viagem não tem gravada", () => {
     const opcoes = montarOpcoesDaEdicao([motorista()], VIAGEM_SALVA, new Set(["90001"]), HOJE)
-    expect(opcoes[0]).toMatchObject({ situacao: "FORA_DA_REGRA", motivo: "Sem integração válida" })
+    expect(opcoes[0]).toMatchObject({ situacao: "FORA_DA_REGRA", motivo: "Sem integração válida (90001)" })
+  })
+
+  it("integração sai sempre das entregas: o valor gravado pode estar velho", () => {
+    // Gravada quando só 90001 exigia; hoje 90002 (outra entrega) também exige.
+    const viagem = { ...VIAGEM, integracaoExigida: "90001", entregas: [{ sapcode: "90001" }, { sapcode: "90002" }] }
+    const integrado = motorista({ integracao: [{ cliente: "90001", status: "ATIVO", dataValidade: new Date("2027-01-01T00:00:00Z") }] })
+    expect(montarOpcoesDaEdicao([integrado], viagem, new Set(["90001", "90002"]), HOJE)[0]).toMatchObject({
+      situacao: "FORA_DA_REGRA",
+      motivo: "Sem integração válida (90002)",
+    })
+    // E o cliente que deixou de exigir não cobra mais.
+    expect(montarOpcoesDaEdicao([motorista()], viagem, new Set<string>(), HOJE)[0].situacao).toBe("OK")
   })
 })

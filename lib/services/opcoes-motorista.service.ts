@@ -138,12 +138,10 @@ export function montarOpcoesDaEdicao(
   hoje: Date,
   agenda?: AgendaDoFormulario,
 ): OpcaoMotoristaServidor[] {
-  const integracaoExigida =
-    viagem.integracaoExigida ??
-    calcularIntegracaoExigida(
-      viagem.entregas.map((entrega) => ({ sapcode: entrega.sapcode ?? "" })),
-      numerosSapQueExigemIntegracao,
-    )
+  // Sempre das entregas, com o cadastro de clientes de agora: o valor gravado
+  // na viagem é de quando ela foi salva (o cliente pode ter passado a exigir
+  // integração depois). É a mesma conta da gravação (viagem.service.ts).
+  const integracaoExigida = calcularIntegracaoExigida(viagem.entregas, numerosSapQueExigemIntegracao)
   const comAgenda = agenda ? { ...agenda, diasViagem: calcularDiasEntre(agenda.inicioPrevisto, agenda.fimPrevisto) } : {}
 
   return montarOpcoesMotoristaPorViagem(motoristas, [{ ...viagem, integracaoExigida, ...comAgenda }], hoje).get(viagem.id) ?? []

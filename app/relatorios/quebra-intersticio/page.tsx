@@ -12,13 +12,13 @@ import {
   MolduraTabela,
   textoFrota,
 } from "@/components/relatorio/pagina-relatorio"
-import { carregarDadosJornada } from "@/lib/queries/relatorios/jornada"
+import { carregarQuebrasDeIntersticio } from "@/lib/queries/relatorios/estouros"
 import { PERIODO_PADRAO } from "@/lib/relatorios/catalogo"
 import { periodoOuPadrao } from "@/lib/relatorios/periodo"
 import { formatarDiaCurto, formatarDuracao, formatarHorarioRelativo } from "@/lib/relatorios/formato"
-import { quebrasDeIntersticio } from "@/lib/services/relatorios/jornada-analise"
 import { MINIMO_HORAS_ENTRE_JORNADAS } from "@/lib/services/alocacao/disponibilidade"
 import { formatarNomeProprio } from "@/lib/utils/texto"
+import { AutorizacaoOcorrenciaCelula } from "@/components/relatorio/autorizacao-ocorrencia"
 
 type SearchParamsInput = { de?: string; ate?: string }
 
@@ -26,8 +26,7 @@ export default async function QuebraIntersticioPage({ searchParams }: { searchPa
   const parametros = (await searchParams) ?? {}
   const { filialId } = await requireSessaoPaginaComFilial(PAPEIS_LEITURA)
   const periodo = periodoOuPadrao(parametros.de, parametros.ate, PERIODO_PADRAO.quebraIntersticio)
-  const dados = await carregarDadosJornada(filialId, periodo.de, periodo.ate)
-  const ocorrencias = quebrasDeIntersticio(dados.motoristas, dados.jornadas, dados.viagens, periodo.de, periodo.ate)
+  const ocorrencias = await carregarQuebrasDeIntersticio(filialId, periodo)
 
   return (
     <div className="space-y-6">
@@ -68,6 +67,7 @@ export default async function QuebraIntersticioPage({ searchParams }: { searchPa
                 <TableHead>Atividade</TableHead>
                 <TableHead>Nº Viagem</TableHead>
                 <TableHead>Frota</TableHead>
+                <TableHead>Autorizado por / Motivo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -89,6 +89,9 @@ export default async function QuebraIntersticioPage({ searchParams }: { searchPa
                   </TableCell>
                   <TableCell className="font-mono">{item.numViagem ?? "—"}</TableCell>
                   <TableCell className="font-mono tabular-nums">{textoFrota(item.cavalo, item.carreta)}</TableCell>
+                  <TableCell>
+                    <AutorizacaoOcorrenciaCelula ocorrencia={item.ocorrencia} autorizacao={item.autorizacao} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import { filtroJanelaJornada, completarHistoricoComAncora, inicioJanelaJornada } from "@/lib/queries/jornada-historico"
-import { filtroAtividadeNoDia } from "@/lib/queries/motoristas"
+import { SELECT_VIAGEM_ATIVIDADE, filtroAtividadeNoDia } from "@/lib/queries/motoristas"
 import { fimDoDia, inicioDoDia } from "@/lib/utils/date-format"
 import { CODIGO_FOLGA, CODIGO_INTERNO, ehDiaDeTrabalho } from "./codigo-jornada"
 import { codigoTrabalhandoNoDia, prepararJornadaDoMotorista, situacaoDoDia, viagemEhTrabalhoNoDia } from "./jornada.service"
@@ -98,8 +98,9 @@ async function carregarSituacaoDeHoje(tx: Prisma.TransactionClient, ids: number[
         orderBy: { data: "asc" },
       },
       // Conta como "atividade hoje" tanto como motorista principal quanto acompanhante.
-      viagens: { where: atividadeHoje, select: { id: true }, take: 1 },
-      viagensComoAcompanhante: { where: atividadeHoje, select: { id: true }, take: 1 },
+      // Pré-filtro do banco; quem confirma é viagemEhTrabalhoNoDia (ver filtroAtividadeNoDia).
+      viagens: { where: atividadeHoje, select: SELECT_VIAGEM_ATIVIDADE },
+      viagensComoAcompanhante: { where: atividadeHoje, select: SELECT_VIAGEM_ATIVIDADE },
     },
   })
   const motoristas = await completarHistoricoComAncora(motoristasBrutos, desde, tx)
@@ -110,7 +111,9 @@ async function carregarSituacaoDeHoje(tx: Prisma.TransactionClient, ids: number[
       id: motorista.id,
       jornada,
       codigoHoje: situacaoDoDia(jornada, dataReferencia, dataReferencia).codigo,
-      temAtividadeHoje: motorista.viagens.length > 0 || motorista.viagensComoAcompanhante.length > 0,
+      temAtividadeHoje: [...motorista.viagens, ...motorista.viagensComoAcompanhante].some((viagem) =>
+        viagemEhTrabalhoNoDia(viagem, dataReferencia),
+      ),
     }
   })
 }
