@@ -4,23 +4,24 @@
  *
  * - SUPERADMIN: gerencia filiais/usuários, sem tela operacional.
  * - ADMIN / DESPACHANTE: operação da filial.
- * - TORRE: central que acompanha todas as filiais, só consulta. Sem filial
- *   no cadastro: escolhe qual ver no menu (ver lib/torre.ts). Bloqueada em
- *   toda action e tela que não a libere de propósito (ver auth-guard.ts).
+ * - TORRE: central que opera todas as filiais com as mesmas permissões do
+ *   escalador. Sem filial no cadastro: escolhe no menu em qual filial está
+ *   trabalhando (ver lib/torre.ts), e tudo que grava vai pra essa filial.
  * - MOTORISTA: só a área "Minhas viagens", com as viagens dele (login
  *   SEVA + PIN). Bloqueado em todas as outras telas, rotas e ações.
  */
-/** Quem opera a escala (cria, aloca, troca motorista, gera acesso do motorista). */
-export const PAPEIS_ESCALADOR = ["ADMIN", "DESPACHANTE"]
-
 export const PAPEL_TORRE = "TORRE"
+
+/**
+ * Quem opera a escala (cria, aloca, troca motorista, gera acesso do
+ * motorista) e vê as telas operacionais e os relatórios: Admin e Despachante
+ * na filial deles, a torre na filial escolhida no menu.
+ */
+export const PAPEIS_ESCALADOR = ["ADMIN", "DESPACHANTE", PAPEL_TORRE]
 
 export function ehTorre(role: string | null | undefined): boolean {
   return role === PAPEL_TORRE
 }
-
-/** Telas de consulta (dashboard, listas, relatórios): quem opera e a torre. */
-export const PAPEIS_LEITURA = [...PAPEIS_ESCALADOR, PAPEL_TORRE]
 
 /**
  * Quem vê o que foi alterado — aba Histórico, histórico nas telas de edição

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { NaoAutorizadoError } from "@/lib/errors"
-import { AREA_MOTORISTA, PAPEL_MOTORISTA, PAPEL_TORRE, ehMotorista, ehTorre } from "@/lib/papeis"
+import { AREA_MOTORISTA, PAPEL_MOTORISTA, ehMotorista, ehTorre } from "@/lib/papeis"
 import { filialDaTorre } from "@/lib/torre"
 
 /**
@@ -12,16 +12,6 @@ import { filialDaTorre } from "@/lib/torre"
  */
 function motoristaBarrado(role: string, rolesPermitidos?: string[]) {
   return ehMotorista(role) && !rolesPermitidos?.includes(PAPEL_MOTORISTA)
-}
-
-/**
- * Mesma ideia pra torre: ela só consulta, então fica fora de toda action e
- * página que não a libere de propósito (rolesPermitidos com TORRE) — as
- * actions de escrita que aceitam "qualquer usuário logado" seguem fechadas
- * pra ela sem precisar mexer em cada uma.
- */
-function torreBarrada(role: string, rolesPermitidos?: string[]) {
-  return ehTorre(role) && !rolesPermitidos?.includes(PAPEL_TORRE)
 }
 
 /** Filial da sessão; pra torre (sem filial no cadastro), a que ela escolheu no menu. */
@@ -45,7 +35,7 @@ export async function requireSession(rolesPermitidos?: string[]) {
     throw new NaoAutorizadoError()
   }
 
-  if (motoristaBarrado(session.user.role, rolesPermitidos) || torreBarrada(session.user.role, rolesPermitidos)) {
+  if (motoristaBarrado(session.user.role, rolesPermitidos)) {
     throw new NaoAutorizadoError()
   }
 
@@ -75,11 +65,6 @@ export async function requireSessionComFilial(rolesPermitidos?: string[]) {
   return { session, filialId }
 }
 
-type OpcoesPagina = {
-  /** Pra onde mandar a torre se a tela não for pra ela (ex: editar viagem → relatório da viagem). */
-  destinoDaTorre?: string
-}
-
 /**
  * Versão de requireSession pra Server Components (páginas): em vez de lançar,
  * redireciona — sem sessão vai pro login, papel não permitido volta pra home.
@@ -87,7 +72,7 @@ type OpcoesPagina = {
  * login, mas a página não pode depender só dele (uma falha/desvio do proxy
  * exporia os dados que a página carrega no servidor).
  */
-export async function requireSessaoPagina(rolesPermitidos?: string[], opcoes: OpcoesPagina = {}) {
+export async function requireSessaoPagina(rolesPermitidos?: string[]) {
   const session = await getServerSession(authOptions)
 
   if (!session) {
@@ -96,12 +81,6 @@ export async function requireSessaoPagina(rolesPermitidos?: string[], opcoes: Op
 
   if (motoristaBarrado(session.user.role, rolesPermitidos)) {
     redirect(AREA_MOTORISTA)
-  }
-
-  // Tela de escrita (nova, editar, importar...): a torre volta pro Dashboard,
-  // ou pra versão só leitura da tela, quando houver.
-  if (torreBarrada(session.user.role, rolesPermitidos)) {
-    redirect(opcoes.destinoDaTorre ?? "/")
   }
 
   if (rolesPermitidos && !rolesPermitidos.includes(session.user.role)) {
@@ -116,8 +95,8 @@ export async function requireSessaoPagina(rolesPermitidos?: string[], opcoes: Op
  * filial) é mandado pra área dele, mesmo destino do proxy. A torre usa a
  * filial escolhida no menu.
  */
-export async function requireSessaoPaginaComFilial(rolesPermitidos?: string[], opcoes: OpcoesPagina = {}) {
-  const session = await requireSessaoPagina(rolesPermitidos, opcoes)
+export async function requireSessaoPaginaComFilial(rolesPermitidos?: string[]) {
+  const session = await requireSessaoPagina(rolesPermitidos)
   const filialId = await filialDaSessao(session)
 
   if (filialId === null) {

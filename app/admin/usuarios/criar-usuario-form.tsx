@@ -49,8 +49,8 @@ export default function CriarUsuarioForm({ filiais }: Props) {
       <CardHeader className="bg-muted border-b">
         <CardTitle className="text-lg">Novo usuário</CardTitle>
         <CardDescription>
-          ADMIN e DESPACHANTE pertencem a uma filial e só enxergam os dados dela. TORRE acompanha todas as filiais, só consultando.
-          SUPERADMIN não pertence a nenhuma.
+          ADMIN e DESPACHANTE pertencem a uma filial e só enxergam os dados dela. TORRE opera todas as filiais como escalador, escolhendo a
+          filial no menu. SUPERADMIN não pertence a nenhuma.
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-6">
@@ -125,7 +125,7 @@ export default function CriarUsuarioForm({ filiais }: Props) {
                       <SelectContent>
                         <SelectItem value="DESPACHANTE">Despachante</SelectItem>
                         <SelectItem value="ADMIN">Admin</SelectItem>
-                        <SelectItem value="TORRE">Torre (todas as filiais, só consulta)</SelectItem>
+                        <SelectItem value="TORRE">Torre (todas as filiais, escalador)</SelectItem>
                         <SelectItem value="SUPERADMIN">Superadmin (sem filial)</SelectItem>
                       </SelectContent>
                     </Select>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { PAPEIS_LEITURA, ehTorre, veHistorico } from "@/lib/papeis"
+import { PAPEIS_ESCALADOR, ehTorre, veHistorico } from "@/lib/papeis"
 
 describe("veHistorico", () => {
   it("só o Admin e a torre veem históricos e linha do tempo", () => {
@@ -15,7 +15,7 @@ describe("ehTorre", () => {
     for (const role of ["ADMIN", "DESPACHANTE", "MOTORISTA", "SUPERADMIN", "", null, undefined]) expect(ehTorre(role)).toBe(false)
   })
 
-  it("a torre entra nas telas de consulta junto com quem opera", () => {
-    expect(PAPEIS_LEITURA).toEqual(["ADMIN", "DESPACHANTE", "TORRE"])
+  it("a torre opera a escala junto com o Admin e o Despachante", () => {
+    expect(PAPEIS_ESCALADOR).toEqual(["ADMIN", "DESPACHANTE", "TORRE"])
   })
 })

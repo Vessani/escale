@@ -27,8 +27,7 @@ export default async function EditarViagemPage({ params }: { params: Promise<{ i
     notFound()
   }
 
-  // A torre (só consulta) vê a viagem pelo relatório, que não tem edição.
-  const { filialId, session } = await requireSessaoPaginaComFilial(undefined, { destinoDaTorre: `/viagens/relatorio/${viagemId}` })
+  const { filialId, session } = await requireSessaoPaginaComFilial()
   const verHistorico = veHistorico(session.user.role)
 
   const viagem = await buscarViagemPorId(filialId, viagemId)

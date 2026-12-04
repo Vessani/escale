@@ -12,7 +12,6 @@ import { chamarAcao } from "@/lib/chamar-acao"
 import type { LinkGerado, RespostaLink } from "@/lib/services/link-aprovacao"
 import type { RespostaAcao } from "@/lib/types/types"
 import { PainelEnvioWhatsApp } from "@/components/aprovacao/painel-envio-whatsapp"
-import { useSomenteLeitura } from "@/components/layout/somente-leitura"
 
 type Props = {
   motorista: string
@@ -27,13 +26,7 @@ type Props = {
  * link novo ou cancelar. Cada tipo de pedido passa as actions dele (ver
  * AcoesEstouro, AcoesUber).
  */
-export function AcoesPedidoLink(props: Props) {
-  // Torre só acompanha: quem reenvia o link ou cancela é a filial.
-  const somenteLeitura = useSomenteLeitura()
-  return somenteLeitura ? null : <AcoesEditaveis {...props} />
-}
-
-function AcoesEditaveis({ motorista, tipoPedido, reenviarLink, cancelarPedido }: Props) {
+export function AcoesPedidoLink({ motorista, tipoPedido, reenviarLink, cancelarPedido }: Props) {
   const router = useRouter()
   const [pendente, iniciarTransicao] = useTransition()
   const [erro, setErro] = useState<string | null>(null)

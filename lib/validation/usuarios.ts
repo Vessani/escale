@@ -2,7 +2,7 @@ import { z } from "./zod"
 
 const roleSchema = z.enum(["SUPERADMIN", "ADMIN", "DESPACHANTE", "TORRE"])
 
-/** Papéis sem filial no cadastro: SUPERADMIN (não opera) e TORRE (vê todas). */
+/** Papéis sem filial no cadastro: SUPERADMIN (não opera) e TORRE (opera todas). */
 export const PAPEIS_SEM_FILIAL: readonly string[] = ["SUPERADMIN", "TORRE"]
 
 /** filialId é obrigatório pra todo papel, exceto SUPERADMIN e TORRE — ver comentário em prisma/schema.prisma (model Usuario). */

@@ -134,11 +134,21 @@ describe("salvarAutorizacaoOcorrencia", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled()
   })
 
-  it("a torre (só consulta), o motorista e quem não tem sessão não gravam", async () => {
-    for (const role of ["TORRE", "MOTORISTA"]) {
-      sessao(role)
-      expect((await salvarAutorizacaoOcorrencia(dados())).sucesso).toBe(false)
-    }
+  it("a torre (sem filial no cadastro) grava na filial escolhida no menu", async () => {
+    sessao("TORRE", null)
+    const tx = criarTx()
+    tx.autorizacaoOcorrencia.upsert.mockResolvedValue({ id: 9 })
+    usarTransacaoCom(tx)
+
+    expect(await salvarAutorizacaoOcorrencia(dados())).toEqual({ sucesso: true })
+    expect(vi.mocked(tx.autorizacaoOcorrencia.upsert).mock.calls[0][0]).toMatchObject({
+      where: { filialId_tipo_motoristaId_referencia: { filialId: 3, motoristaId: 5 } },
+    })
+  })
+
+  it("o motorista e quem não tem sessão não gravam", async () => {
+    sessao("MOTORISTA")
+    expect((await salvarAutorizacaoOcorrencia(dados())).sucesso).toBe(false)
     vi.mocked(getServerSession).mockResolvedValue(null)
     expect((await salvarAutorizacaoOcorrencia(dados())).sucesso).toBe(false)
     expect(prisma.$transaction).not.toHaveBeenCalled()
