@@ -17,7 +17,7 @@ async function garantirQuePodeFolgar(tx: Prisma.TransactionClient, idMotorista: 
   if (candidatas.some((viagem) => viagemEhTrabalhoNoDia(viagem, dia))) {
     throw new ErroDeDominio(
       "FOLGA_COM_VIAGEM",
-      "Motorista escalado nesse dia não pode ficar de folga. Marque Interno ou tire ele da viagem.",
+      "Motorista escalado nesse dia não pode ficar de folga. Marque Interno ou Interjornada, ou tire ele da viagem.",
     )
   }
 }

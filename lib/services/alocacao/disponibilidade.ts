@@ -1,5 +1,6 @@
 import { formatarDiaMesHora, inicioDoDia } from "@/lib/utils/date-format"
-import { encontrarJornadaAnterior, posicaoNoCiclo, situacaoDoDia } from "../jornada.service"
+import { codigoTrabalhandoNoDia, encontrarJornadaAnterior, posicaoNoCiclo, situacaoDoDia } from "../jornada.service"
+import { ehDiaDeTrabalho } from "../codigo-jornada"
 import { instanteDoUltimoDiaDeJornada } from "../turno"
 import { MAX_DIAS_CONSECUTIVOS } from "./compatibilidade"
 import {
@@ -12,6 +13,9 @@ import type { MotoristaComAgenda, MotoristaParaAlocacao, ViagemParaDisponibilida
 
 // Reexportadas: o resto da alocação e os relatórios importam daqui.
 export { MINIMO_HORAS_ENTRE_FOLGAS, MINIMO_HORAS_ENTRE_JORNADAS }
+
+/** Até quando o descanso precisa ter terminado: a apresentação (1h antes, o ideal) ou o horário da viagem (o limite). */
+type DescansoAte = "apresentacao" | "viagem"
 
 export function periodoConflita(inicioA: Date, fimA: Date, inicioB: Date, fimB: Date) {
   return inicioA < fimB && fimA > inicioB
@@ -99,8 +103,12 @@ export function fimEfetivoViagem(viagem: ViagemParaDisponibilidade): Date {
  * hora exata, não por dia calendário: antes disso, uma viagem terminando
  * 23h59 "liberava" o motorista a partir de 00h01 do dia seguinte — pouco mais
  * de 2 minutos de descanso real, mesmo contando como "1 dia" de folga.
- * O descanso vai até a APRESENTAÇÃO da viagem seguinte (1h antes dela, ver
- * calcularHorarioIdealChegada), não até o horário da viagem.
+ * Por padrão o descanso vai até a APRESENTAÇÃO da viagem seguinte (1h antes
+ * dela, ver calcularHorarioIdealChegada). Com `descansoAte = "viagem"` vai até
+ * o horário da viagem: é o limite rígido da agenda (motivoIndisponivel), em
+ * que o motorista que descansa até depois da apresentação, mas antes da
+ * viagem, ainda pode ser escalado com checklist reduzido (ver
+ * calcularAvisoDescanso).
  */
 export function periodosConflitamComDescanso(
   inicioA: Date,
@@ -108,6 +116,7 @@ export function periodosConflitamComDescanso(
   inicioB: Date,
   fimB: Date,
   minimoHoras: number = MINIMO_HORAS_ENTRE_JORNADAS,
+  descansoAte: DescansoAte = "apresentacao",
 ) {
   if (periodoConflita(inicioA, fimA, inicioB, fimB)) {
     return true
@@ -117,10 +126,8 @@ export function periodosConflitamComDescanso(
   // intervalo entre elas é a diferença entre o fim da que veio antes e o
   // início da que veio depois (a ordem cronológica é confiável aqui, já que
   // periodoConflita já descartou qualquer sobreposição).
-  const gapMs =
-    inicioA <= inicioB
-      ? calcularHorarioIdealChegada(inicioB).getTime() - fimA.getTime()
-      : calcularHorarioIdealChegada(inicioA).getTime() - fimB.getTime()
+  const limite = (inicio: Date) => (descansoAte === "viagem" ? inicio : calcularHorarioIdealChegada(inicio))
+  const gapMs = inicioA <= inicioB ? limite(inicioB).getTime() - fimA.getTime() : limite(inicioA).getTime() - fimB.getTime()
 
   return gapMs < minimoHoras * 60 * 60 * 1000
 }
@@ -145,9 +152,15 @@ export function descansoMinimoNecessarioApos(motorista: Pick<MotoristaParaAlocac
   // 35h só quando se SABE que o dia em que ele parou era o 6º (ou além) —
   // sem histórico até aquele dia, vale a interjornada de 11h (ver SituacaoDoDia.conhecido).
   const { conhecido } = situacaoDoDia(motorista, ultimoDia, hoje)
-  return conhecido && posicaoNoCiclo(motorista, ultimoDia, hoje) >= MAX_DIAS_CONSECUTIVOS
-    ? MINIMO_HORAS_ENTRE_FOLGAS
-    : MINIMO_HORAS_ENTRE_JORNADAS
+  if (!conhecido) return MINIMO_HORAS_ENTRE_JORNADAS
+
+  // Ele TRABALHOU no último dia: se o calendário marca dia parado (Folga,
+  // Férias, Exames, Manutenção — códigos 7+, que comparados direto com o 6º
+  // dia cobravam 35h de quem vinha descansado), a posição real continua do
+  // dia anterior — 1º dia vindo de folga, 6º (teto) vindo do 6º.
+  const posicao = posicaoNoCiclo(motorista, ultimoDia, hoje)
+  const posicaoTrabalhada = ehDiaDeTrabalho(posicao) ? posicao : codigoTrabalhandoNoDia(motorista, ultimoDia, hoje)
+  return posicaoTrabalhada >= MAX_DIAS_CONSECUTIVOS ? MINIMO_HORAS_ENTRE_FOLGAS : MINIMO_HORAS_ENTRE_JORNADAS
 }
 
 const HORA_MS = 60 * 60 * 1000
@@ -159,6 +172,11 @@ const HORA_MS = 60 * 60 * 1000
  * ou do Relatório de Jornada: é a mesma regra. Aparece no seletor ao lado do nome
  * (bolinha laranja). Fonte única: motoristaEstaDisponivelNoPeriodo é
  * `motivoIndisponivel(...) === null`.
+ *
+ * O limite é o HORÁRIO DA VIAGEM, não a apresentação: quem termina o descanso
+ * entre a apresentação e a viagem está livre, com checklist reduzido — entra
+ * na sugestão como última opção (ver filtrarMotoristasCompativeis) e a viagem
+ * ganha o aviso (ver calcularAvisoDescanso).
  */
 export function motivoIndisponivel(motorista: MotoristaComAgenda, inicioViagem: Date, fimViagem: Date, hoje: Date): string | null {
   for (const viagem of motorista.viagens) {
@@ -167,7 +185,7 @@ export function motivoIndisponivel(motorista: MotoristaComAgenda, inicioViagem: 
     const inicioExistente = new Date(viagem.inicioPrevisto)
     const fimExistente = fimEfetivoViagem(viagem)
     const minimoHoras = descansoMinimoNecessarioApos(motorista, instanteDoUltimoDiaDeJornada(inicioExistente, fimExistente), hoje)
-    if (!periodosConflitamComDescanso(inicioExistente, fimExistente, inicioViagem, fimViagem, minimoHoras)) continue
+    if (!periodosConflitamComDescanso(inicioExistente, fimExistente, inicioViagem, fimViagem, minimoHoras, "viagem")) continue
 
     if (periodoConflita(inicioExistente, fimExistente, inicioViagem, fimViagem)) {
       return inicioExistente <= inicioViagem
@@ -182,7 +200,7 @@ export function motivoIndisponivel(motorista: MotoristaComAgenda, inicioViagem: 
   const jornada = encontrarJornadaAnterior(motorista.registrosJornada, inicioViagem)
   if (jornada) {
     const minimoHoras = descansoMinimoNecessarioApos(motorista, jornada.dia, hoje)
-    if (jornada.fim.getTime() + minimoHoras * HORA_MS > calcularHorarioIdealChegada(inicioViagem).getTime()) {
+    if (jornada.fim.getTime() + minimoHoras * HORA_MS > inicioViagem.getTime()) {
       return textoDescansoAte(jornada.fim, minimoHoras)
     }
   }

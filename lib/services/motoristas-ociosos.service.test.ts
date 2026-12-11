@@ -25,6 +25,10 @@ describe("determinarAcaoSugerida", () => {
     expect(determinarAcaoSugerida(9, "MOTORISTA").tipo).toBe("NENHUMA")
   })
 
+  it("não sugere folga pra quem está em Interjornada (12) — escalado não folga", () => {
+    expect(determinarAcaoSugerida(12, "MOTORISTA")).toEqual({ tipo: "NENHUMA", texto: "Em interjornada (viagem cancelada no dia)." })
+  })
+
   it("sugere revisar o status Interno (10)", () => {
     expect(determinarAcaoSugerida(10, "MOTORISTA")).toEqual({
       tipo: "REVISAR_INTERNO",

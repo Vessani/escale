@@ -66,6 +66,21 @@ describe("montarOpcoesMotoristaPorViagem", () => {
     expect(opcoes?.[0]).toMatchObject({ situacao: "SEM_DESCANSO", motivo: "Descanso até 30/09 11:00 (viagem a partir de 30/09 12:00)" })
   })
 
+  it("descanso que acaba entre a apresentação e a viagem: livre, com o motivo de checklist reduzido", () => {
+    const ontem = motorista({
+      viagens: [
+        {
+          id: 98,
+          status: "FINALIZADA",
+          inicioPrevisto: new Date("2026-09-29T10:00:00-03:00"),
+          fimPrevisto: new Date("2026-09-29T20:30:00-03:00"),
+        },
+      ],
+    })
+    const opcoes = montarOpcoesMotoristaPorViagem([ontem], [VIAGEM], HOJE).get(10)
+    expect(opcoes?.[0]).toMatchObject({ situacao: "OK", motivo: "Checklist reduzido: descanso até 30/09 07:30" })
+  })
+
   it("marca fora da regra quem é de outro turno", () => {
     const opcoes = montarOpcoesMotoristaPorViagem([motorista({ turno: "NOITE" })], [VIAGEM], HOJE).get(10)
 

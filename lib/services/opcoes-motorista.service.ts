@@ -5,6 +5,7 @@ import {
   calcularIntegracaoExigida,
   codigoJornadaNaViagem,
   motivoForaDaRegra,
+  motivoChecklistReduzido,
   motivoIndisponivel,
 } from "./alocacao.service"
 import type { IntegracaoBase, ViagemParaDisponibilidade } from "./alocacao/tipos"
@@ -78,12 +79,10 @@ export function montarOpcoesMotoristaPorViagem(
       const opcoes = preparados.map((motorista) => {
         // Ignora a própria viagem na agenda — senão quem já está nela
         // apareceria "ocupado" por causa dela mesma.
-        const semDescanso = motivoIndisponivel(
-          { ...motorista, viagens: motorista.viagens.filter((agendada) => agendada.id !== viagem.id) },
-          inicio,
-          fim,
-          hoje,
-        )
+        const agenda = { ...motorista, viagens: motorista.viagens.filter((agendada) => agendada.id !== viagem.id) }
+        const semDescanso = motivoIndisponivel(agenda, inicio, fim, hoje)
+        // Livre, mas só termina o descanso depois da apresentação: pode, com checklist reduzido.
+        const checklist = semDescanso ? null : motivoChecklistReduzido(agenda, inicio, hoje, viagem.id)
         const contexto = {
           turnoViagem: viagem.turno,
           diasViagem: viagem.diasViagem,
@@ -97,8 +96,8 @@ export function montarOpcoesMotoristaPorViagem(
         const dias = calcularDiasDisponiveis(codigoJornadaNaViagem(motorista, contexto))
         // Verde: quanto ainda cabe no ciclo. Laranja: o que impede. Fora da regra: a regra (e a agenda, se também pegar).
         const motivo = foraDaRegra
-          ? [foraDaRegra, semDescanso].filter(Boolean).join(" · ")
-          : (semDescanso ?? `${dias} ${dias === 1 ? "dia disponível" : "dias disponíveis"}`)
+          ? [foraDaRegra, semDescanso ?? checklist].filter(Boolean).join(" · ")
+          : (semDescanso ?? checklist ?? `${dias} ${dias === 1 ? "dia disponível" : "dias disponíveis"}`)
 
         return {
           id: motorista.id,

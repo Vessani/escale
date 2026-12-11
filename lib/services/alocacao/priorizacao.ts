@@ -37,28 +37,35 @@ export function calcularFolgaAteIdeal(proximoInicioDisponivel: Date | string | n
   return (horarioIdeal.getTime() - disponivel.getTime()) / (60 * 1000)
 }
 
+/** Minutos entre a apresentação e o horário da viagem (a 1h de checklist). */
+const MINUTOS_CHECKLIST = 60
+
 /**
  * Classifica a folga em grupo (ordem de prioridade) + custo (desempate dentro
- * do grupo). Grupo 0 = respeita descanso, 1 = viola, 2 = sem jornada importada.
+ * do grupo). Grupo 0 = descansa até a apresentação, 1 = sem jornada
+ * importada, 2 = descansa só depois da apresentação mas até a viagem
+ * (checklist reduzido, última opção), 3 = só depois do horário da viagem
+ * (a disponibilidade já tira esse da sugestão; fica por segurança).
  */
 function classificarFolga(folgaMinutos: number | null): { grupo: number; custo: number } {
   if (folgaMinutos === null) {
-    return { grupo: 2, custo: 0 }
+    return { grupo: 1, custo: 0 }
   }
   if (folgaMinutos >= 0) {
     // respeita: menor folga = melhor encaixe
     return { grupo: 0, custo: folgaMinutos }
   }
-  // viola: menor violação (folga menos negativa) primeiro
-  return { grupo: 1, custo: -folgaMinutos }
+  // checklist reduzido ou viola: menor atraso (folga menos negativa) primeiro
+  return { grupo: -folgaMinutos <= MINUTOS_CHECKLIST ? 2 : 3, custo: -folgaMinutos }
 }
 
 /**
- * Ordena por quem respeita o descanso legal e libera mais perto do horário
- * ideal primeiro (fim de jornada + 11h, ou +35h no 6º dia); quem só ficaria
- * disponível depois do ideal vem em seguida, ordenado por menor violação;
- * quem não tem jornada importada fica por último. Dias disponíveis e nome
- * desempatam dentro do mesmo grupo.
+ * Ordena por quem respeita o descanso legal até a apresentação e libera mais
+ * perto dela primeiro (fim de jornada + 11h, ou +35h no 6º dia); depois quem
+ * não tem jornada importada; por último quem só termina o descanso entre a
+ * apresentação e o horário da viagem (checklist reduzido, menor atraso
+ * primeiro — a viagem ganha o aviso, ver calcularAvisoDescanso). Dias
+ * disponíveis e nome desempatam dentro do mesmo grupo.
  */
 export function filtrarMotoristasCompativeis<T extends MotoristaParaAlocacao & MotoristaParaDescanso>(
   motoristas: T[],
@@ -92,13 +99,13 @@ export function filtrarMotoristasCompativeis<T extends MotoristaParaAlocacao & M
     const chaveA = chaves.get(a)!
     const chaveB = chaves.get(b)!
 
-    // 1) quem respeita o descanso até o horário ideal vem antes de quem viola; sem dado por último
+    // 1) a tempo da apresentação, sem dado, checklist reduzido, depois da viagem
     if (chaveA.grupo !== chaveB.grupo) {
       return chaveA.grupo - chaveB.grupo
     }
     // 2) dentro do mesmo grupo, menor "custo" primeiro
     //    - respeita: menor folga (libera mais cedo p/ viagem mais cedo)
-    //    - viola: menor violação (fim mais próximo do ideal)
+    //    - checklist reduzido / viola: menor atraso (fim mais próximo do ideal)
     if (chaveA.custo !== chaveB.custo) {
       return chaveA.custo - chaveB.custo
     }

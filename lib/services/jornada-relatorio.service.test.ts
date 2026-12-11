@@ -120,6 +120,17 @@ describe("atualizarJornadaRelatorioDosMotoristas", () => {
     expect(upsert.update.fimJornada).toBeInstanceOf(Date)
   })
 
+  it("dia marcado como Interjornada continua Interjornada, mas ganha os horários do relatório", async () => {
+    vi.mocked(prisma.motorista.findMany).mockResolvedValue([{ id: 42, seva: 815 }] as never)
+    tx.registroJornada.findMany.mockResolvedValue([{ id: 7, data: new Date("2026-07-10T00:00:00.000Z"), codigo: 12, inicioJornada: null }])
+
+    await atualizarJornadaRelatorioDosMotoristas(FILIAL_ID, [criarRegistro({ dia: "2026-07-10T03:00:00.000Z" })])
+
+    const upsert = vi.mocked(tx.registroJornada.upsert).mock.calls[0][0] as { update: { codigo: number; fimJornada: Date } }
+    expect(upsert.update.codigo).toBe(12)
+    expect(upsert.update.fimJornada).toBeInstanceOf(Date)
+  })
+
   it("Interno que saiu do arquivo perde os horários, não o dia", async () => {
     vi.mocked(prisma.motorista.findMany).mockResolvedValue([{ id: 42, seva: 815 }] as never)
     tx.registroJornada.findMany.mockResolvedValue([

@@ -1,4 +1,4 @@
-import { CODIGO_MANUTENCAO } from "@/lib/services/codigo-jornada"
+import { CODIGO_JORNADA_MAX } from "@/lib/services/codigo-jornada"
 import { z } from "./zod"
 import { TIPO_MOTORISTA_VALORES } from "@/lib/services/tipo-motorista"
 import { somenteDigitosCpf, validarCpf } from "@/lib/utils/cpf"
@@ -21,8 +21,8 @@ const motoristaBaseSchema = z.object({
   codigoHoje: z.coerce
     .number()
     .int()
-    .min(1, `Informe um código de 1 a ${CODIGO_MANUTENCAO}`)
-    .max(CODIGO_MANUTENCAO, `Informe um código de 1 a ${CODIGO_MANUTENCAO}`),
+    .min(1, `Informe um código de 1 a ${CODIGO_JORNADA_MAX}`)
+    .max(CODIGO_JORNADA_MAX, `Informe um código de 1 a ${CODIGO_JORNADA_MAX}`),
   turno: turnoSchema,
   tipo: z.enum(TIPO_MOTORISTA_VALORES),
   produtosAutorizados: z.array(produtoSchema).default([]),

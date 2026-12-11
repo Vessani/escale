@@ -5,7 +5,14 @@ import type { RegistroJornadaRelatorio } from "@/lib/parsers/jornada-relatorio-p
 import { MAX_DIAS_CONSECUTIVOS } from "./alocacao.service"
 import { registrarJornadaNoDia } from "./motorista.service"
 import { recalcularAvisosInterjornada } from "./interjornada.service"
-import { CODIGO_EXAMES, CODIGO_FERIAS, CODIGO_INTERNO, CODIGO_MANUTENCAO } from "./codigo-jornada"
+import {
+  CODIGO_EXAMES,
+  CODIGO_FERIAS,
+  CODIGO_INTERJORNADA,
+  CODIGO_INTERNO,
+  CODIGO_MANUTENCAO,
+  contaComoTrabalhoNoCiclo,
+} from "./codigo-jornada"
 import { calcularCodigoJornadaNoDia } from "./jornada.service"
 import { registrarAuditoria, type Ator } from "./auditoria.service"
 import type { AjusteJornada } from "@/lib/validation/ajuste-jornada"
@@ -38,8 +45,8 @@ export type CoberturaImportacaoJornada = {
   parcial?: boolean
 }
 
-/** Códigos de status especial (Férias/Exames/Interno/Manutenção) que o import não deve sobrescrever — só edição manual muda isso. */
-const CODIGOS_STATUS_ESPECIAL = new Set([CODIGO_FERIAS, CODIGO_EXAMES, CODIGO_INTERNO, CODIGO_MANUTENCAO])
+/** Códigos de status especial (Férias/Exames/Interno/Manutenção/Interjornada) que o import não deve sobrescrever — só edição manual muda isso. */
+const CODIGOS_STATUS_ESPECIAL = new Set([CODIGO_FERIAS, CODIGO_EXAMES, CODIGO_INTERNO, CODIGO_MANUTENCAO, CODIGO_INTERJORNADA])
 
 function ehStatusEspecial(codigo: number) {
   return CODIGOS_STATUS_ESPECIAL.has(codigo)
@@ -87,7 +94,7 @@ function jornadaMaisRecente(registros: RegistroJornadaRelatorio[]): RegistroJorn
  * motorista, um por dia trabalhado, não só o mais recente. Essa é a fonte
  * principal do controle de dias trabalhados; o preenchimento manual no
  * calendário fica só pra emergência. Dia marcado à mão como
- * Férias/Exames/Interno/Manutenção (código 8-11) não é sobrescrito nem apagado — evita
+ * Férias/Exames/Interno/Manutenção/Interjornada (código 8-12) não é sobrescrito nem apagado — evita
  * tirar alguém de licença sozinho. Vale por dia (antes valia pro motorista
  * inteiro e o mês todo dele deixava de atualizar).
  *
@@ -229,15 +236,17 @@ export async function atualizarJornadaRelatorioDosMotoristas(
         diasRemovidos += remover.length
       }
 
-      // Interno é dia de trabalho: fica Interno no calendário, mas com os
-      // horários do relatório — sem eles o descanso seguinte não seria medido.
-      // Se a linha saiu do arquivo, os horários saem junto.
-      const diasInterno = new Set(
-        existentes.filter((registro) => registro.codigo === CODIGO_INTERNO).map((registro) => registro.data.getTime()),
+      // Interno e Interjornada são dia de trabalho: ficam com o nome no
+      // calendário, mas com os horários do relatório — sem eles o descanso
+      // seguinte não seria medido. Se a linha saiu do arquivo, os horários saem junto.
+      const codigoDeTrabalhoNoDia = new Map(
+        existentes
+          .filter((registro) => contaComoTrabalhoNoCiclo(registro.codigo))
+          .map((registro) => [registro.data.getTime(), registro.codigo] as const),
       )
       const internosForaDoArquivo = existentes.filter(
         (registro) =>
-          registro.codigo === CODIGO_INTERNO && registro.inicioJornada !== null && !diasDoMotorista.has(registro.data.getTime()),
+          contaComoTrabalhoNoCiclo(registro.codigo) && registro.inicioJornada !== null && !diasDoMotorista.has(registro.data.getTime()),
       )
       if (internosForaDoArquivo.length > 0) {
         await tx.registroJornada.updateMany({
@@ -252,9 +261,9 @@ export async function atualizarJornadaRelatorioDosMotoristas(
 
       for (const registro of registrosDoMotorista) {
         const dia = diaColuna(registro.dia).getTime()
-        const interno = diasInterno.has(dia)
-        if (!interno && (diasEspeciais.has(dia) || (dia === hoje && especialHoje))) continue
-        const codigo = interno ? CODIGO_INTERNO : calcularCodigoDoDiasSemFolga(registro.diasSemFolga)
+        const codigoMantido = codigoDeTrabalhoNoDia.get(dia)
+        if (codigoMantido === undefined && (diasEspeciais.has(dia) || (dia === hoje && especialHoje))) continue
+        const codigo = codigoMantido ?? calcularCodigoDoDiasSemFolga(registro.diasSemFolga)
         await registrarJornadaNoDia(tx, motorista.id, new Date(registro.dia), codigo, {
           inicioJornada: new Date(registro.inicioJornada),
           fimJornada: new Date(registro.fimJornada),

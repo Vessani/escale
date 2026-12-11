@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client"
 import { filtroJanelaJornada, completarHistoricoComAncora, inicioJanelaJornada } from "@/lib/queries/jornada-historico"
 import { SELECT_VIAGEM_ATIVIDADE, filtroAtividadeNoDia } from "@/lib/queries/motoristas"
 import { fimDoDia, inicioDoDia } from "@/lib/utils/date-format"
-import { CODIGO_FOLGA, CODIGO_INTERNO, ehDiaDeTrabalho } from "./codigo-jornada"
+import { CODIGO_FOLGA, CODIGO_INTERJORNADA, ehDiaDeTrabalho } from "./codigo-jornada"
 import { codigoTrabalhandoNoDia, prepararJornadaDoMotorista, situacaoDoDia, viagemEhTrabalhoNoDia } from "./jornada.service"
 import { registrarJornadaNoDia } from "./motorista.service"
 
@@ -58,14 +58,16 @@ export async function reconciliarFolgaMotoristasNoDiaAtual(
 }
 
 /**
- * Quem estava escalado hoje e ficou sem viagem não vira Folga: fica como
- * Interno. Escalado não folga no dia — se a viagem caiu, ele segue à disposição
- * da operação. Chamada ao cancelar, excluir ou editar a viagem, com o estado de
+ * Quem estava escalado hoje e ficou sem viagem não vira Folga: fica em
+ * Interjornada. Escalado não folga no dia — se a viagem caiu, ele descansa a
+ * interjornada, que conta como dia de trabalho no ciclo e o deixa fora de
+ * outra viagem no dia (ver CODIGO_INTERJORNADA). Antes ficava Interno.
+ * Chamada ao cancelar, excluir ou editar a viagem, com o estado de
  * ANTES dela. Fora disso de propósito: a troca durante a viagem (quem saiu já
  * trabalhou na estrada, o dia dele não muda) e a finalização (é trabalho no
  * dia). Só vale pro próprio dia: cancelar a viagem de amanhã não muda nada.
  */
-export async function marcarInternoQuemSaiuDaEscala(
+export async function marcarInterjornadaQuemSaiuDaEscala(
   tx: Prisma.TransactionClient,
   motoristaIds: Array<number | null | undefined>,
   viagemAntes: Parameters<typeof viagemEhTrabalhoNoDia>[0],
@@ -78,7 +80,7 @@ export async function marcarInternoQuemSaiuDaEscala(
 
   for (const { id, codigoHoje, temAtividadeHoje } of await carregarSituacaoDeHoje(tx, idsRelevantes, dataReferencia)) {
     if (!temAtividadeHoje && (ehDiaDeTrabalho(codigoHoje) || codigoHoje === CODIGO_FOLGA)) {
-      await registrarJornadaNoDia(tx, id, dataReferencia, CODIGO_INTERNO)
+      await registrarJornadaNoDia(tx, id, dataReferencia, CODIGO_INTERJORNADA)
     }
   }
 }

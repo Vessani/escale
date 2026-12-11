@@ -11,6 +11,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Save, PlusCircle, Trash2 } from "lucide-react"
 import { normalizeFormValue } from "@/lib/form-utils"
+import { CODIGO_JORNADA_MAX } from "@/lib/services/codigo-jornada"
 import { motoristaComIntegracoesSchema, type MotoristaComIntegracoesFormValues } from "@/lib/validation/motoristas"
 import type { RespostaAcao } from "@/lib/types/types"
 import { formatarCpf, somenteDigitosCpf } from "@/lib/utils/cpf"
@@ -133,10 +134,18 @@ export default function MotoristaForm({ defaultValues, onSubmit, submitLabel, su
                   <FormItem>
                     <FormLabel>Código de Jornada Atual</FormLabel>
                     <FormControl>
-                      <Input type="number" min={1} max={11} placeholder="Ex: 1 a 11" {...field} value={normalizeFormValue(field.value)} />
+                      <Input
+                        type="number"
+                        min={1}
+                        max={CODIGO_JORNADA_MAX}
+                        placeholder={`Ex: 1 a ${CODIGO_JORNADA_MAX}`}
+                        {...field}
+                        value={normalizeFormValue(field.value)}
+                      />
                     </FormControl>
                     <FormDescription>
-                      1–6 = dias seguidos trabalhados · 7 = Folga · 8 = Férias · 9 = Exames · 10 = Interno · 11 = Manutenção
+                      1–6 = dias seguidos trabalhados · 7 = Folga · 8 = Férias · 9 = Exames · 10 = Interno · 11 = Manutenção · 12 =
+                      Interjornada
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

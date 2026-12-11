@@ -118,10 +118,12 @@ describe("finalizar a viagem libera o motorista (descanso conta da finalização
         viagens: [finalizadaCedo],
       })
 
-      // 14h (08/07) + 35h = 01h de 10/07 → apresentação às 01h = viagem às 02h.
-      expect(motoristaEstaDisponivelNoPeriodo(motorista, new Date("2026-07-10T01:00:00"), new Date("2026-07-10T12:00:00"), hoje)).toBe(
+      // 14h (08/07) + 35h = 01h de 10/07: viagem antes disso bloqueia; entre 01h e 02h,
+      // livre com checklist reduzido; a partir de 02h, com a 1h de checklist.
+      expect(motoristaEstaDisponivelNoPeriodo(motorista, new Date("2026-07-10T00:59:00"), new Date("2026-07-10T12:00:00"), hoje)).toBe(
         false,
       )
+      expect(motoristaEstaDisponivelNoPeriodo(motorista, new Date("2026-07-10T01:00:00"), new Date("2026-07-10T12:00:00"), hoje)).toBe(true)
       expect(motoristaEstaDisponivelNoPeriodo(motorista, new Date("2026-07-10T02:00:00"), new Date("2026-07-10T12:00:00"), hoje)).toBe(true)
     })
   })
@@ -139,8 +141,8 @@ describe("finalizar a viagem libera o motorista (descanso conta da finalização
 
     it("viagem anterior ainda em aberto: avisa contando do fim previsto", () => {
       const motorista = criarMotorista({ viagens: [criarViagem({ status: "INICIADA" })] })
-      expect(calcularAvisoDescanso(motorista, viagemAmanha, hoje)).toBe(
-        "Interjornada: motorista teve apenas 4.0h de descanso (mínimo 11h).",
+      expect(calcularAvisoDescanso(motorista, viagemAmanha, hoje)).toMatch(
+        /^Interjornada: motorista disponível só a partir de .+, 6h depois do horário da viagem \(5\.0h de descanso até a viagem, mínimo 11h\)\.$/,
       )
     })
 
@@ -151,8 +153,8 @@ describe("finalizar a viagem libera o motorista (descanso conta da finalização
       })
       const viagemDepoisDeAmanha = { id: 2, inicioPrevisto: new Date("2026-07-09T20:00:00") }
 
-      expect(calcularAvisoDescanso(motorista, viagemDepoisDeAmanha, hoje)).toBe(
-        "Descanso semanal: motorista teve apenas 29.0h de descanso (mínimo 35h).",
+      expect(calcularAvisoDescanso(motorista, viagemDepoisDeAmanha, hoje)).toMatch(
+        /^Descanso semanal: motorista disponível só a partir de .+, 5h depois do horário da viagem \(30\.0h de descanso até a viagem, mínimo 35h\)\.$/,
       )
     })
 
@@ -162,8 +164,8 @@ describe("finalizar a viagem libera o motorista (descanso conta da finalização
         registrosJornada: [{ data: new Date("2026-07-08T00:00:00"), codigo: 3, fimJornada: new Date("2026-07-08T18:00:00") }],
       })
 
-      expect(calcularAvisoDescanso(motorista, viagemAmanha, hoje)).toBe(
-        "Interjornada: motorista teve apenas 8.0h de descanso (mínimo 11h).",
+      expect(calcularAvisoDescanso(motorista, viagemAmanha, hoje)).toMatch(
+        /^Interjornada: motorista disponível só a partir de .+, 2h depois do horário da viagem \(9\.0h de descanso até a viagem, mínimo 11h\)\.$/,
       )
     })
 
@@ -233,7 +235,9 @@ describe("recalcularAvisosInterjornada", () => {
 
     expect(tx.viagem.update).toHaveBeenCalledWith({
       where: { id: 2 },
-      data: { avisoInterjornada: "Interjornada: motorista teve apenas 4.0h de descanso (mínimo 11h)." },
+      data: {
+        avisoInterjornada: expect.stringMatching(/^Interjornada: motorista disponível só a partir de .+, 6h depois do horário da viagem/),
+      },
     })
   })
 

@@ -2,6 +2,7 @@ import {
   CODIGO_EXAMES,
   CODIGO_FERIAS,
   CODIGO_FOLGA,
+  CODIGO_INTERJORNADA,
   CODIGO_INTERNO,
   CODIGO_MANUTENCAO,
   ROTULO_CODIGO_PARADO,
@@ -15,6 +16,7 @@ import {
   CLASSE_JORNADA_EXAMES,
   CLASSE_JORNADA_FERIAS,
   CLASSE_JORNADA_FOLGA,
+  CLASSE_JORNADA_INTERJORNADA,
   CLASSE_JORNADA_INTERNO,
   CLASSE_JORNADA_MANUTENCAO,
 } from "./jornada-status"
@@ -25,7 +27,7 @@ type OpcaoCodigoJornada = {
 }
 
 export type FiltroStatusJornada =
-  "TODOS" | "JORNADA_1_3" | "JORNADA_4_5" | "JORNADA_6" | "FOLGA" | "FERIAS" | "EXAMES" | "INTERNO" | "MANUTENCAO"
+  "TODOS" | "JORNADA_1_3" | "JORNADA_4_5" | "JORNADA_6" | "FOLGA" | "FERIAS" | "EXAMES" | "INTERNO" | "MANUTENCAO" | "INTERJORNADA"
 
 export const OPCOES_CODIGO_JORNADA: OpcaoCodigoJornada[] = [
   { valor: 1, label: "1º dia" },
@@ -34,7 +36,7 @@ export const OPCOES_CODIGO_JORNADA: OpcaoCodigoJornada[] = [
   { valor: 4, label: "4º dia" },
   { valor: 5, label: "5º dia" },
   { valor: 6, label: "6º dia" },
-  ...[CODIGO_FOLGA, CODIGO_FERIAS, CODIGO_EXAMES, CODIGO_INTERNO, CODIGO_MANUTENCAO].map((valor) => ({
+  ...[CODIGO_FOLGA, CODIGO_FERIAS, CODIGO_EXAMES, CODIGO_INTERNO, CODIGO_MANUTENCAO, CODIGO_INTERJORNADA].map((valor) => ({
     valor,
     label: ROTULO_CODIGO_PARADO[valor],
   })),
@@ -50,6 +52,7 @@ export const OPCOES_FILTRO_STATUS: Array<{ valor: FiltroStatusJornada; label: st
   { valor: "EXAMES", label: "9 Exames", classe: CLASSE_JORNADA_EXAMES },
   { valor: "INTERNO", label: "10 Interno", classe: CLASSE_JORNADA_INTERNO },
   { valor: "MANUTENCAO", label: "11 Manutenção", classe: CLASSE_JORNADA_MANUTENCAO },
+  { valor: "INTERJORNADA", label: "12 Interjornada", classe: CLASSE_JORNADA_INTERJORNADA },
 ]
 
 const CODIGO_DO_FILTRO: Partial<Record<FiltroStatusJornada, number>> = {
@@ -59,6 +62,7 @@ const CODIGO_DO_FILTRO: Partial<Record<FiltroStatusJornada, number>> = {
   EXAMES: CODIGO_EXAMES,
   INTERNO: CODIGO_INTERNO,
   MANUTENCAO: CODIGO_MANUTENCAO,
+  INTERJORNADA: CODIGO_INTERJORNADA,
 }
 
 export function statusJornadaCorrespondeAoFiltro(codigo: number, filtro: FiltroStatusJornada) {
