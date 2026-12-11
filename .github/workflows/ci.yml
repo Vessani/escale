@@ -8,9 +8,26 @@ on:
 jobs:
   verificar:
     runs-on: ubuntu-latest
+    # Banco descartável dos testes de integração (ver tests/integracao/global-setup.ts).
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # Sem senha: container descartável, só acessível dentro do job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: escale_teste
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # Só pra `prisma generate` e os imports — os testes não tocam no banco.
+      # Só pra `prisma generate` e os imports — o app nunca conecta nele no CI.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      # Testes de integração: o Postgres do serviço acima, apagado a cada rodada.
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/escale_teste
       NEXTAUTH_SECRET: ci-secret
     steps:
       - uses: actions/checkout@v4
@@ -31,5 +48,9 @@ jobs:
         run: npm test
       - name: Testes (horário de Brasília)
         run: npm run test:br
+      - name: Testes de integração com Postgres (UTC)
+        run: npm run test:integracao
+      - name: Testes de integração com Postgres (horário de Brasília)
+        run: npm run test:integracao:br
       - name: Build
         run: npx next build
