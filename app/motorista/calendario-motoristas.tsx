@@ -14,7 +14,7 @@ import {
   viagemEhTrabalhoNoDia,
   type JornadaDoMotorista,
 } from "@/lib/services/jornada.service"
-import { colunaDateParaLocal, fimDoDia, formatarHoraLocal, inicioDoDia } from "@/lib/utils/date-format"
+import { colunaDateParaLocal, fimDoDia, formatarDiaMes, formatarHoraLocal, inicioDoDia, parseDataLocal } from "@/lib/utils/date-format"
 import { classeBadgeTurno } from "../viagens/badge-styles"
 import {
   formatarSemana,
@@ -210,7 +210,9 @@ export default function CalendarioMotoristas({ inicioParam, hojeIso, relatorioJo
                   Motorista
                 </th>
                 {dias.map((diaIso) => {
-                  const dia = new Date(`${diaIso}T00:00:00`)
+                  // Meia-noite de Brasília, não do fuso de quem renderiza: no servidor (UTC)
+                  // a coluna caía no dia anterior e o HTML inicial vinha com os códigos trocados.
+                  const dia = parseDataLocal(diaIso)
                   const ehHoje = inicioDoDia(dia).getTime() === inicioDoDia(hoje).getTime()
                   return (
                     <th
@@ -218,7 +220,7 @@ export default function CalendarioMotoristas({ inicioParam, hojeIso, relatorioJo
                       className={`border-b border-r px-2 py-2.5 text-center align-middle ${ehHoje ? "bg-primary/10" : "bg-muted"}`}
                     >
                       <div className={`text-sm font-semibold tabular-nums ${ehHoje ? "text-primary" : "text-foreground/80"}`}>
-                        {String(dia.getDate()).padStart(2, "0")}/{String(dia.getMonth() + 1).padStart(2, "0")}
+                        {formatarDiaMes(dia)}
                       </div>
                       <div className={`text-[11px] uppercase ${ehHoje ? "font-bold text-primary" : "text-muted-foreground"}`}>
                         {ehHoje ? "Hoje" : formatarSemana(dia).replace(".", "")}
@@ -288,7 +290,7 @@ export default function CalendarioMotoristas({ inicioParam, hojeIso, relatorioJo
 
                     {dias.map((diaIso) => {
                       const chaveCelula = `${motorista.id}-${diaIso}`
-                      const dia = new Date(`${diaIso}T00:00:00`)
+                      const dia = parseDataLocal(diaIso)
                       const ehHoje = inicioDoDia(dia).getTime() === inicioDoDia(hoje).getTime()
                       const codigoNoDia = codigoNoCalendario(jornadaDoMotorista, motorista.viagens, dia, hoje)
                       const statusNoDia = obterStatusJornada(codigoNoDia)
