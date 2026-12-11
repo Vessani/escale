@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { organizarViagensDoDashboard, pendenciaDeOutroDia, resumoPorTurno } from "./dashboard.service"
+import {
+  alternarStatusNoFiltro,
+  filtrarPorStatusDashboard,
+  hrefDoFiltro,
+  lerFiltroStatusDashboard,
+  organizarViagensDoDashboard,
+  pendenciaDeOutroDia,
+  resumoPorTurno,
+} from "./dashboard.service"
 
 type Status = "INICIADA" | "FINALIZADA" | "CANCELADA" | "CRIADA" | "RETORNANDO" | "POSTERGADA"
 const v = (id: number, status: Status, inicio: string) => ({ id, status, inicioPrevisto: new Date(`${inicio}:00-03:00`) })
@@ -83,5 +91,32 @@ describe("pendenciaDeOutroDia", () => {
     expect(pendenciaDeOutroDia(v("INICIADA", "2026-10-05T10:00:00Z", "2026-10-05T20:00:00Z", "2026-10-05T10:05:00Z"), hoje)).toBeNull()
     expect(pendenciaDeOutroDia(v("ALOCADA", "2026-10-05T10:00:00Z", "2026-10-05T20:00:00Z"), hoje)).toBeNull()
     expect(pendenciaDeOutroDia(v("FINALIZADA", "2026-10-01T13:00:00Z", "2026-10-01T23:00:00Z"), hoje)).toBeNull()
+  })
+})
+
+describe("filtro de status do Dashboard", () => {
+  it("lê a URL na ordem padrão, sem repetidos, ignorando encerradas e lixo", () => {
+    expect(lerFiltroStatusDashboard("retornando,INICIADA,INICIADA,FINALIZADA,xyz")).toEqual(["INICIADA", "RETORNANDO"])
+    expect(lerFiltroStatusDashboard(["RETORNANDO", "CRIADA"])).toEqual(["CRIADA", "RETORNANDO"])
+    expect(lerFiltroStatusDashboard(undefined)).toEqual([])
+    expect(lerFiltroStatusDashboard("")).toEqual([])
+  })
+
+  it("liga e desliga um status", () => {
+    expect(alternarStatusNoFiltro(["RETORNANDO"], "INICIADA")).toEqual(["INICIADA", "RETORNANDO"])
+    expect(alternarStatusNoFiltro(["INICIADA", "RETORNANDO"], "INICIADA")).toEqual(["RETORNANDO"])
+  })
+
+  it("monta a URL mantendo o dia; sem nada, volta pra raiz", () => {
+    expect(hrefDoFiltro(["INICIADA", "RETORNANDO"], "2026-12-10")).toBe("/?data=2026-12-10&status=INICIADA,RETORNANDO")
+    expect(hrefDoFiltro(["INICIADA"])).toBe("/?status=INICIADA")
+    expect(hrefDoFiltro([], "2026-12-10")).toBe("/?data=2026-12-10")
+    expect(hrefDoFiltro([])).toBe("/")
+  })
+
+  it("filtra as viagens; sem filtro, todas", () => {
+    const viagens = [{ status: "INICIADA" as const }, { status: "ALOCADA" as const }, { status: "RETORNANDO" as const }]
+    expect(filtrarPorStatusDashboard(viagens, ["INICIADA", "RETORNANDO"]).map((v) => v.status)).toEqual(["INICIADA", "RETORNANDO"])
+    expect(filtrarPorStatusDashboard(viagens, [])).toHaveLength(3)
   })
 })

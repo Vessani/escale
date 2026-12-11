@@ -8,6 +8,9 @@ import { AlarmClock, CalendarDays, Download, Info, PlusCircle, Route } from "luc
 import {
   STATUS_ATIVOS_DASHBOARD,
   STATUS_ENCERRADOS_DASHBOARD,
+  filtrarPorStatusDashboard,
+  hrefDoFiltro,
+  lerFiltroStatusDashboard,
   organizarViagensDoDashboard,
   resumoPorTurno,
 } from "@/lib/services/dashboard.service"
@@ -23,9 +26,11 @@ import { TOLERANCIA_SAIDA_MINUTOS, minutosDeAtraso, saidaAtrasada } from "@/lib/
 import { buscarItensDoDashboard } from "@/lib/queries/dashboard"
 import { ViagensEmAndamentoCards, ViagensEmAndamentoTabela } from "@/components/dashboard/viagens-em-andamento"
 import { ContadorStatus, ResumoTurnos } from "@/components/dashboard/resumo-do-dia"
+import { FiltroStatusDashboard } from "@/components/dashboard/filtro-status"
 
 type SearchParamsInput = {
   data?: string
+  status?: string | string[]
 }
 
 /** YYYY-MM-DD local (sem componente de hora) — mesmo formato de <input type="date">. */
@@ -58,9 +63,12 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     buscarItensDoDashboard(filialId, dataSelecionada),
     buscarQuadroObservacoes(filialId),
   ])
-  const { ativas: itens, contagem } = organizarViagensDoDashboard(
+  const { ativas, contagem } = organizarViagensDoDashboard(
     todosDoDia.map((item) => ({ ...item, status: item.viagem.status, inicioPrevisto: item.viagem.inicioPrevisto })),
   )
+  const filtroStatus = lerFiltroStatusDashboard(parametros.status)
+  const itens = filtrarPorStatusDashboard(ativas, filtroStatus)
+  const filtrando = filtroStatus.length > 0
   const resumo = resumoPorTurno(
     todosDoDia.map((item) => item.viagem),
     inicioDoDia(dataSelecionada),
@@ -102,12 +110,14 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         <div className="flex flex-wrap items-center gap-2">
           <form method="get" className="fora-do-modo-tv flex items-center gap-2">
             <Input type="date" name="data" defaultValue={dataTextoInput} className="w-40" aria-label="Dia" />
+            {/* Trocar o dia mantém o filtro de status. */}
+            {filtrando && <input type="hidden" name="status" value={filtroStatus.join(",")} />}
             <Button type="submit" variant="outline" size="sm">
               <CalendarDays className="mr-2 size-4" aria-hidden />
               Ver dia
             </Button>
             {vendoOutroDia && (
-              <Link href="/">
+              <Link href={hrefDoFiltro(filtroStatus)}>
                 <Button type="button" variant="ghost" size="sm">
                   Voltar pra hoje
                 </Button>
@@ -166,11 +176,24 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h2 className="text-xl font-semibold text-foreground">
-            Em aberto <span className="tabular-nums text-muted-foreground">· {itens.length}</span>
+            Em aberto{" "}
+            <span className="tabular-nums text-muted-foreground">· {filtrando ? `${itens.length} de ${ativas.length}` : itens.length}</span>
           </h2>
           <ResumoTurnos resumo={resumo} />
         </div>
-        {itens.length === 0 ? (
+        <FiltroStatusDashboard filtro={filtroStatus} contagem={contagem} data={parametros.data} />
+        {itens.length === 0 && filtrando ? (
+          <EmptyState
+            icone={Route}
+            titulo="Nenhuma viagem com esse status"
+            descricao={`Há ${ativas.length} ${ativas.length === 1 ? "viagem" : "viagens"} em aberto com outros status.`}
+            acao={
+              <Link href={hrefDoFiltro([], parametros.data)} className="fora-do-modo-tv">
+                <Button variant="outline">Ver todas</Button>
+              </Link>
+            }
+          />
+        ) : itens.length === 0 ? (
           <EmptyState
             icone={Route}
             titulo="Nenhuma viagem em aberto"
