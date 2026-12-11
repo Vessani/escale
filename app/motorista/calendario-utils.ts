@@ -128,6 +128,7 @@ export function formatarIntervaloDias(inicio: Date, fim: Date) {
 
 export function formatarSemana(data: Date) {
   return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
     weekday: "short",
   }).format(data)
 }
