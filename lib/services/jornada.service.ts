@@ -3,9 +3,11 @@ import {
   CODIGO_EXAMES,
   CODIGO_FERIAS,
   CODIGO_FOLGA,
+  CODIGO_INTERJORNADA,
   CODIGO_INTERNO,
   CODIGO_MANUTENCAO,
   ROTULO_CODIGO_PARADO,
+  contaComoTrabalhoNoCiclo,
   ehDiaDeTrabalho,
 } from "./codigo-jornada"
 import { MAX_DIAS_SEM_FOLGA } from "./dias-sem-folga"
@@ -16,11 +18,13 @@ const DIAS_NO_CICLO_JORNADA = 7
 /** Duração padrão de cada código especial com prazo — ver calcularCodigoJornadaNoDia. */
 const DIAS_EXAMES = 1
 const DIAS_INTERNO = 1
+const DIAS_INTERJORNADA = 1
 const DIAS_FERIAS = 30
 const DURACAO_DO_CODIGO: Record<number, number> = {
   [CODIGO_FERIAS]: DIAS_FERIAS,
   [CODIGO_EXAMES]: DIAS_EXAMES,
   [CODIGO_INTERNO]: DIAS_INTERNO,
+  [CODIGO_INTERJORNADA]: DIAS_INTERJORNADA,
 }
 
 type StatusJornada = {
@@ -35,14 +39,14 @@ export function diferencaEmDias(dataA: Date, dataB: Date) {
 
 /**
  * Código de jornada projetado pra um dia a partir de um código conhecido
- * (`codigoAtual`) numa data âncora (`hoje`). Férias (8), Exames (9) e
- * Interno (10) têm prazo — 30, 1 e 1 dia respectivamente — e depois disso o
+ * (`codigoAtual`) numa data âncora (`hoje`). Férias (8), Exames (9),
+ * Interno (10) e Interjornada (12) têm prazo — 30, 1, 1 e 1 dia — e depois disso o
  * motorista retoma o ciclo normal de trabalho a partir do código 1, contando
  * desde o fim do prazo; sem isso, marcar alguém como Férias, Exame ou Interno
  * preenchia o calendário inteiro dali em diante com o mesmo código pra
  * sempre. Só Manutenção (11) continua sem prazo — precisa ser encerrada
- * manualmente. O Interno não recomeça o ciclo no histórico: conta como dia de
- * trabalho (ver projetarCodigo).
+ * manualmente. Interno e Interjornada não recomeçam o ciclo no histórico:
+ * contam como dia de trabalho (ver projetarCodigo e contaComoTrabalhoNoCiclo).
  */
 export function calcularCodigoJornadaNoDia(codigoAtual: number, dia: Date, hoje: Date) {
   const deslocamento = diferencaEmDias(dia, hoje)
@@ -117,7 +121,7 @@ const CODIGO_SEM_HISTORICO = 1
  * noturno que entra às 20h ainda não bateu o ponto quando o relatório é
  * exportado), então ali a ausência continua sendo "não sei" e vale a
  * projeção normal. Não mexe em quem está em Férias/Exames/Manutenção nem em
- * quem não tem histórico. Interno é dia de trabalho: depois dele vale a mesma regra.
+ * quem não tem histórico. Interno e Interjornada são dia de trabalho: depois deles vale a mesma regra.
  */
 export function completarFolgasDoRelatorio(registros: PontoRegistroJornada[], relatorioJornadaAte: Date | null): PontoRegistroJornada[] {
   if (!relatorioJornadaAte || registros.length === 0) return registros
@@ -129,7 +133,7 @@ export function completarFolgasDoRelatorio(registros: PontoRegistroJornada[], re
     const dia = inicioDoDia(registro.data).getTime()
     if (dia <= limite && (!ancora || dia > inicioDoDia(ancora.data).getTime())) ancora = registro
   }
-  if (!ancora || (ancora.codigo > CODIGO_FOLGA && ancora.codigo !== CODIGO_INTERNO)) return registros
+  if (!ancora || (ancora.codigo > CODIGO_FOLGA && !contaComoTrabalhoNoCiclo(ancora.codigo))) return registros
 
   const folgas: PontoRegistroJornada[] = []
   for (let dia = inicioDoDia(ancora.data).getTime() + UM_DIA_MS; dia <= limite; dia += UM_DIA_MS) {
@@ -219,8 +223,8 @@ function projetarCodigo(jornada: JornadaDoMotorista, dia: Date, hoje: Date): num
     return CODIGO_SEM_HISTORICO
   }
 
-  // Interno é dia de trabalho: o ciclo segue de onde estava, não recomeça.
-  if (ancora.codigo === CODIGO_INTERNO && inicioDoDia(ancora.data).getTime() < inicioDoDia(dia).getTime()) {
+  // Interno/Interjornada são dia de trabalho: o ciclo segue de onde estava, não recomeça.
+  if (contaComoTrabalhoNoCiclo(ancora.codigo) && inicioDoDia(ancora.data).getTime() < inicioDoDia(dia).getTime()) {
     return calcularCodigoJornadaNoDia(codigoTrabalhandoNoDia(jornada, ancora.data, hoje), dia, ancora.data)
   }
 
@@ -268,12 +272,12 @@ export function codigoTrabalhandoNoDia(jornada: JornadaDoMotorista, dia: Date, h
 }
 
 /**
- * Em que dia do ciclo o motorista está. É o próprio código, menos no Interno:
- * o calendário mostra "Interno", mas ele conta como dia de trabalho.
+ * Em que dia do ciclo o motorista está. É o próprio código, menos no Interno e
+ * na Interjornada: o calendário mostra o nome, mas eles contam como dia de trabalho.
  */
 export function posicaoNoCiclo(jornada: JornadaDoMotorista, dia: Date, hoje: Date): number {
   const { codigo } = situacaoDoDia(jornada, dia, hoje)
-  return codigo === CODIGO_INTERNO ? codigoTrabalhandoNoDia(jornada, dia, hoje) : codigo
+  return contaComoTrabalhoNoCiclo(codigo) ? codigoTrabalhandoNoDia(jornada, dia, hoje) : codigo
 }
 
 /**

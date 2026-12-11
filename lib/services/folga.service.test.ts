@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import {
   deveRetirarMotoristaDaFolga,
-  marcarInternoQuemSaiuDaEscala,
+  marcarInterjornadaQuemSaiuDaEscala,
   reconciliarFolgaMotoristasNoDiaAtual,
 } from "@/lib/services/folga.service"
 
@@ -261,23 +261,27 @@ describe("folga.service", () => {
       })
     })
 
-    describe("marcarInternoQuemSaiuDaEscala", () => {
+    describe("marcarInterjornadaQuemSaiuDaEscala", () => {
       const hoje = bsb("2026-10-06T12:00:00")
       const viagemDeHoje = viagemEm(bsb("2026-10-06T08:00:00"), bsb("2026-10-06T18:00:00"))
       const noDiaDeHoje = (codigo: number) => [noDia("2026-10-06", codigo)]
       async function marcar(motorista: MotoristaFake, viagemAntes: ViagemFake = viagemDeHoje) {
         const tx = criarTx()
         tx.motorista.findMany = criarFindManyFiel([motorista], hoje) as never
-        await marcarInternoQuemSaiuDaEscala(tx as never, [motorista.id], viagemAntes, hoje)
+        await marcarInterjornadaQuemSaiuDaEscala(tx as never, [motorista.id], viagemAntes, hoje)
         return tx
       }
 
-      it("quem estava no meio do ciclo e perdeu a viagem de hoje fica Interno", async () => {
-        expect(codigoGravado(await marcar({ id: 5, codigoHoje: 3 }))).toBe(10)
+      it("quem estava no meio do ciclo e perdeu a viagem de hoje fica em Interjornada", async () => {
+        expect(codigoGravado(await marcar({ id: 5, codigoHoje: 3 }))).toBe(12)
       })
 
-      it("quem estava de Folga e foi escalado também fica Interno, sem voltar à folga", async () => {
-        expect(codigoGravado(await marcar({ id: 5, codigoHoje: 7, registrosJornada: noDiaDeHoje(7) }))).toBe(10)
+      it("quem estava de Folga e foi escalado também fica em Interjornada, sem voltar à folga", async () => {
+        expect(codigoGravado(await marcar({ id: 5, codigoHoje: 7, registrosJornada: noDiaDeHoje(7) }))).toBe(12)
+      })
+
+      it("quem já estava marcado como Interno no dia continua Interno", async () => {
+        expect((await marcar({ id: 5, codigoHoje: 3, registrosJornada: noDiaDeHoje(10) })).registroJornada.upsert).not.toHaveBeenCalled()
       })
 
       it("se ainda tem outra viagem hoje, não muda nada", async () => {
@@ -286,7 +290,7 @@ describe("folga.service", () => {
         expect((await marcar({ id: 5, codigoHoje: 3, viagens: [outra] })).registroJornada.upsert).not.toHaveBeenCalled()
       })
 
-      it("Férias, Exames e Manutenção não viram Interno", async () => {
+      it("Férias, Exames e Manutenção não viram Interjornada", async () => {
         for (const codigo of [8, 9, 11]) {
           const tx = await marcar({ id: 5, codigoHoje: 3, registrosJornada: noDiaDeHoje(codigo) })
 

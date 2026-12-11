@@ -34,6 +34,8 @@ describe("calendario-utils", () => {
       expect(statusJornadaCorrespondeAoFiltro(9, "EXAMES")).toBe(true)
       expect(statusJornadaCorrespondeAoFiltro(10, "INTERNO")).toBe(true)
       expect(statusJornadaCorrespondeAoFiltro(11, "MANUTENCAO")).toBe(true)
+      expect(statusJornadaCorrespondeAoFiltro(12, "INTERJORNADA")).toBe(true)
+      expect(statusJornadaCorrespondeAoFiltro(10, "INTERJORNADA")).toBe(false)
     })
 
     it("nega quando o código não corresponde ao filtro pedido", () => {

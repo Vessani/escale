@@ -1,5 +1,13 @@
 import type { TipoMotorista } from "@prisma/client"
-import { CODIGO_EXAMES, CODIGO_FERIAS, CODIGO_FOLGA, CODIGO_INTERNO, CODIGO_MANUTENCAO, ehDiaDeTrabalho } from "./codigo-jornada"
+import {
+  CODIGO_EXAMES,
+  CODIGO_FERIAS,
+  CODIGO_FOLGA,
+  CODIGO_INTERJORNADA,
+  CODIGO_INTERNO,
+  CODIGO_MANUTENCAO,
+  ehDiaDeTrabalho,
+} from "./codigo-jornada"
 
 export type TipoAcaoSugerida = "DAR_FOLGA" | "REVISAR_INTERNO" | "REVISAR_MANUTENCAO" | "NENHUMA"
 
@@ -42,6 +50,10 @@ export function determinarAcaoSugerida(codigoNoDia: number, tipoMotorista: TipoM
 
   if (codigoNoDia === CODIGO_EXAMES) {
     return { tipo: "NENHUMA", texto: "Em exames." }
+  }
+
+  if (codigoNoDia === CODIGO_INTERJORNADA) {
+    return { tipo: "NENHUMA", texto: "Em interjornada (viagem cancelada no dia)." }
   }
 
   if (codigoNoDia === CODIGO_INTERNO) {

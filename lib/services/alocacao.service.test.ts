@@ -18,6 +18,7 @@ import {
   filtrarMotoristasDisponiveisNoPeriodo,
   motoristaEhCompativel,
   motivoForaDaRegra,
+  motivoChecklistReduzido,
   motivoIndisponivel,
   motoristaEstaDisponivelNoPeriodo,
   periodoConflita,
@@ -270,12 +271,15 @@ describe("alocacao.service", () => {
         ...noturno,
         viagens: [{ id: 9, status: "ALOCADA" as const, inicioPrevisto: contexto.dataInicioViagem, fimPrevisto: contexto.fimViagem }],
       }
-      // 06/12 08:00 + 35h = 07/12 19:00 → viagem a partir de 07/12 20:00
+      // 06/12 08:00 + 35h = 07/12 19:00 → viagem ideal a partir de 07/12 20:00;
+      // entre 19:00 e 20:00 está livre, com checklist reduzido.
       expect(calcularDescansoAntesDaViagem(comViagem, bsb("2026-12-07T20:00:00"), hoje)?.minimoHoras).toBe(35)
-      expect(motivoIndisponivel(comViagem, bsb("2026-12-07T19:59:00"), bsb("2026-12-08T07:00:00"), hoje)).toMatch(
+      expect(motivoIndisponivel(comViagem, bsb("2026-12-07T18:59:00"), bsb("2026-12-08T07:00:00"), hoje)).toMatch(
         /^Descanso até 07\/12 19:00/,
       )
-      expect(motivoIndisponivel(comViagem, bsb("2026-12-07T20:00:00"), bsb("2026-12-08T07:00:00"), hoje)).toBeNull()
+      expect(motivoIndisponivel(comViagem, bsb("2026-12-07T19:00:00"), bsb("2026-12-08T07:00:00"), hoje)).toBeNull()
+      expect(motivoChecklistReduzido(comViagem, bsb("2026-12-07T19:30:00"), hoje)).toBe("Checklist reduzido: descanso até 07/12 19:00")
+      expect(motivoChecklistReduzido(comViagem, bsb("2026-12-07T20:00:00"), hoje)).toBeNull()
     })
   })
 
@@ -315,6 +319,81 @@ describe("alocacao.service", () => {
     })
   })
 
+  describe("35h só depois do 6º dia de TRABALHO — código de dia parado no último dia trabalhado não conta como 'depois do 6º'", () => {
+    // Folga (7), Férias (8), Exames (9) e Manutenção (11) são números >= 6:
+    // comparados direto com o 6º dia, cobravam 35h de quem só devia 11h.
+    const bsb = (iso: string) => new Date(`${iso}-03:00`)
+    const hoje = bsb("2026-10-05T00:00:00")
+    const viagemDe06 = { inicioPrevisto: bsb("2026-10-06T08:00:00") }
+    const trabalhouDia05Ate = (fim: string, codigo05: number, codigo04: number) =>
+      criarMotorista({
+        registrosJornada: [
+          { data: bsb("2026-10-04T00:00:00"), codigo: codigo04, fimJornada: null },
+          { data: bsb("2026-10-05T00:00:00"), codigo: codigo05, fimJornada: bsb(`2026-10-05T${fim}:00`) },
+        ],
+      })
+
+    it("dia de Exames com jornada no relatório, vindo do 2º dia: exige 11h, não 35h", () => {
+      const motorista = trabalhouDia05Ate("12:00", 9, 2)
+      expect(calcularDescansoAntesDaViagem(motorista, viagemDe06.inicioPrevisto, hoje)?.minimoHoras).toBe(11)
+      expect(calcularAvisoDescanso(motorista, viagemDe06, hoje)).toBeNull()
+    })
+
+    it("dia de Manutenção com jornada no relatório, vindo do 3º dia: exige 11h, não 35h", () => {
+      const motorista = trabalhouDia05Ate("12:00", 11, 3)
+      expect(calcularDescansoAntesDaViagem(motorista, viagemDe06.inicioPrevisto, hoje)?.minimoHoras).toBe(11)
+      expect(calcularAvisoDescanso(motorista, viagemDe06, hoje)).toBeNull()
+    })
+
+    it("trabalhou num dia de Folga, vindo de outra Folga (descansado): é 1º dia, exige 11h", () => {
+      const motorista = trabalhouDia05Ate("18:00", 7, 7)
+      expect(calcularDescansoAntesDaViagem(motorista, viagemDe06.inicioPrevisto, hoje)?.minimoHoras).toBe(11)
+      // 18:00 + 11h = 05:00, antes da apresentação das 07:00.
+      expect(calcularAvisoDescanso(motorista, viagemDe06, hoje)).toBeNull()
+    })
+
+    it("viagem alocada à mão num dia projetado como Folga, vindo de Folga: exige 11h", () => {
+      const motorista = {
+        ...criarMotorista({ registrosJornada: [{ data: bsb("2026-10-04T00:00:00"), codigo: 7, fimJornada: null }] }),
+        viagens: [
+          { id: 1, status: "FINALIZADA" as const, inicioPrevisto: bsb("2026-10-05T08:00:00"), fimPrevisto: bsb("2026-10-05T18:00:00") },
+        ],
+      }
+      // Projeção: 04/10 Folga → 05/10 ainda Folga? Seja qual for, ele vinha descansado.
+      expect(calcularDescansoAntesDaViagem(motorista, viagemDe06.inicioPrevisto, hoje)?.minimoHoras).toBe(11)
+    })
+
+    it("Interjornada no 6º dia (vindo do 5º): vale como 6º, exige 35h depois do último trabalho", () => {
+      const motorista = trabalhouDia05Ate("18:00", 12, 5)
+      expect(calcularDescansoAntesDaViagem(motorista, viagemDe06.inicioPrevisto, hoje)?.minimoHoras).toBe(35)
+    })
+
+    it("Interjornada vindo do 2º dia: exige 11h", () => {
+      const motorista = trabalhouDia05Ate("18:00", 12, 2)
+      expect(calcularDescansoAntesDaViagem(motorista, viagemDe06.inicioPrevisto, hoje)?.minimoHoras).toBe(11)
+    })
+
+    it("no dia da Interjornada o motorista fica fora da regra (não pega viagem)", () => {
+      const motorista = trabalhouDia05Ate("18:00", 12, 2)
+      expect(
+        motivoForaDaRegra(motorista, {
+          turnoViagem: "MANHA",
+          diasViagem: 1,
+          dataInicioViagem: bsb("2026-10-05T08:00:00"),
+          fimViagem: bsb("2026-10-05T18:00:00"),
+          integracaoExigida: null,
+          hoje,
+        }),
+      ).toBe("Interjornada em 05/10")
+    })
+
+    it("controle: trabalhou na Folga logo depois do 6º dia (7º seguido): continua exigindo 35h", () => {
+      const motorista = trabalhouDia05Ate("18:00", 7, 6)
+      expect(calcularDescansoAntesDaViagem(motorista, viagemDe06.inicioPrevisto, hoje)?.minimoHoras).toBe(35)
+      expect(calcularAvisoDescanso(motorista, viagemDe06, hoje)).toMatch(/^Descanso semanal:.*mínimo 35h\)\.$/)
+    })
+  })
+
   describe("descanso de 35h só quando se sabe que era o 6º dia", () => {
     const bsb = (iso: string) => new Date(`${iso}-03:00`)
     const hoje = bsb("2026-10-06T00:00:00")
@@ -336,10 +415,10 @@ describe("alocacao.service", () => {
 
     it("05/10 sabido como 6º dia (registro dele ou de antes): exige 35h", () => {
       expect(aviso([{ data: bsb("2026-10-05T00:00:00"), codigo: 6 }])).toBe(
-        "Descanso semanal: motorista teve apenas 13.9h de descanso (mínimo 35h).",
+        "Descanso semanal: motorista disponível só a partir de 07/10 04:04, 20h06 depois do horário da viagem (14.9h de descanso até a viagem, mínimo 35h).",
       )
       expect(aviso([{ data: bsb("2026-10-03T00:00:00"), codigo: 4 }])).toBe(
-        "Descanso semanal: motorista teve apenas 13.9h de descanso (mínimo 35h).",
+        "Descanso semanal: motorista disponível só a partir de 07/10 04:04, 20h06 depois do horário da viagem (14.9h de descanso até a viagem, mínimo 35h).",
       )
       expect(aviso([{ data: bsb("2026-10-04T00:00:00"), codigo: 1 }])).toBeNull()
     })
@@ -402,34 +481,55 @@ describe("alocacao.service", () => {
       expect(sugerirMotoristaAutomatico([motorista], fim, contexto)).not.toBeNull()
     })
 
-    it("pelo relatório às 20:30 sai da sugestão, como pela viagem", () => {
+    it("pelo relatório às 20:30 (livre 07:30): checklist reduzido, sugerido só como última opção, igual pela viagem", () => {
       const relatorio = pararamAs("20:30")
       const viagem = viagemDoDia("20:30")
-
-      expect(motivoIndisponivel(relatorio, inicio, fim, hoje)).toBe(motivoIndisponivel(viagem, inicio, fim, hoje))
-      expect(sugerirMotoristaAutomatico([relatorio], fim, contexto)).toBeNull()
+      const aTempo = { ...pararamAs("19:00"), id: 2, nome: "Zé a tempo" }
       const lote = { id: 9, turno: "MANHA" as Turno, diasViagem: 1, inicioPrevisto: inicio, fimPrevisto: fim, integracaoExigida: null }
-      expect(sugerirAlocacoesEmLote([lote], [relatorio], hoje)[0].motoristaSugerido).toBeNull()
+
+      expect(motivoIndisponivel(relatorio, inicio, fim, hoje)).toBeNull()
+      expect(motivoIndisponivel(viagem, inicio, fim, hoje)).toBeNull()
+      expect(sugerirMotoristaAutomatico([relatorio], fim, contexto)?.id).toBe(relatorio.id)
+      expect(sugerirMotoristaAutomatico([relatorio, aTempo], fim, contexto)?.id).toBe(aTempo.id)
+      expect(sugerirAlocacoesEmLote([lote], [relatorio, aTempo], hoje)[0].motoristasCompativeis.map((m) => m.id)).toEqual([
+        aTempo.id,
+        relatorio.id,
+      ])
     })
 
-    it("escolhido à mão, continua ganhando o aviso", () => {
+    it("vem depois de quem não tem jornada importada", () => {
+      const semJornada = { ...criarMotorista({ id: 3, nome: "Sem jornada" }), viagens: [] }
+      const ordem = filtrarMotoristasCompativeis([pararamAs("20:30"), semJornada], contexto)
+      expect(ordem.map((m) => m.id)).toEqual([semJornada.id, pararamAs("20:30").id])
+    })
+
+    it("pelo relatório às 21:30 (livre 08:30, depois da viagem das 08:00): sai da sugestão", () => {
+      const relatorio = pararamAs("21:30")
+      expect(motivoIndisponivel(relatorio, inicio, fim, hoje)).toMatch(/^Descanso até 05\/11 08:30/)
+      expect(sugerirMotoristaAutomatico([relatorio], fim, contexto)).toBeNull()
+    })
+
+    it("livre entre a apresentação e a viagem: aviso de checklist reduzido", () => {
       expect(calcularAvisoDescanso(pararamAs("20:30"), { inicioPrevisto: inicio }, hoje)).toBe(
-        "Interjornada: motorista teve apenas 10.5h de descanso (mínimo 11h).",
+        "Checklist reduzido: motorista termina o descanso às 05/11 07:30, 30min antes da viagem (ideal: 1h).",
+      )
+      expect(calcularAvisoDescanso(pararamAs("21:00"), { inicioPrevisto: inicio }, hoje)).toBe(
+        "Checklist reduzido: motorista termina o descanso às 05/11 08:00, no horário da viagem, sem tempo de checklist (ideal: 1h).",
       )
     })
 
-    it("o aviso arredonda pra baixo: 20:01 não vira '11.0h (mínimo 11h)'", () => {
-      expect(calcularAvisoDescanso(pararamAs("20:01"), { inicioPrevisto: inicio }, hoje)).toBe(
-        "Interjornada: motorista teve apenas 10.9h de descanso (mínimo 11h).",
+    it("livre só depois da viagem: aviso de interjornada com a hora em que fica disponível, arredondando o descanso pra baixo", () => {
+      expect(calcularAvisoDescanso(pararamAs("21:01"), { inicioPrevisto: inicio }, hoje)).toBe(
+        "Interjornada: motorista disponível só a partir de 05/11 08:01, 1min depois do horário da viagem (10.9h de descanso até a viagem, mínimo 11h).",
       )
     })
 
-    it("atraso conta: prevista até 18:00, finalizada às 21:00, sai da sugestão e ganha aviso", () => {
-      const motorista = viagemDoDia("18:00", { status: "FINALIZADA" as const, finalizadoEm: b("2026-11-04T21:00:00") })
+    it("atraso conta: prevista até 18:00, finalizada às 21:30, sai da sugestão e ganha aviso", () => {
+      const motorista = viagemDoDia("18:00", { status: "FINALIZADA" as const, finalizadoEm: b("2026-11-04T21:30:00") })
 
-      expect(motivoIndisponivel(motorista, inicio, fim, hoje)).toMatch(/^Descanso até 05\/11 08:00/)
+      expect(motivoIndisponivel(motorista, inicio, fim, hoje)).toMatch(/^Descanso até 05\/11 08:30/)
       expect(calcularAvisoDescanso(motorista, { inicioPrevisto: inicio }, hoje)).toBe(
-        "Interjornada: motorista teve apenas 10.0h de descanso (mínimo 11h).",
+        "Interjornada: motorista disponível só a partir de 05/11 08:30, 30min depois do horário da viagem (10.5h de descanso até a viagem, mínimo 11h).",
       )
     })
   })
@@ -1252,10 +1352,12 @@ describe("alocacao.service", () => {
         false,
       )
 
-      // Viagem às 06h = apresentação às 05h: só 34h, ainda viola.
-      expect(motoristaEstaDisponivelNoPeriodo(motorista, new Date("2026-07-10T06:00:00"), new Date("2026-07-10T18:00:00"), hoje)).toBe(
+      // Viagem às 05h59: o descanso só acaba às 06h, depois da viagem.
+      expect(motoristaEstaDisponivelNoPeriodo(motorista, new Date("2026-07-10T05:59:00"), new Date("2026-07-10T18:00:00"), hoje)).toBe(
         false,
       )
+      // Viagem às 06h (apresentação às 05h): livre no horário da viagem, com checklist reduzido.
+      expect(motoristaEstaDisponivelNoPeriodo(motorista, new Date("2026-07-10T06:00:00"), new Date("2026-07-10T18:00:00"), hoje)).toBe(true)
       // Viagem às 07h = apresentação às 06h, exatamente 35h: respeita o descanso.
       expect(motoristaEstaDisponivelNoPeriodo(motorista, new Date("2026-07-10T07:00:00"), new Date("2026-07-10T18:00:00"), hoje)).toBe(true)
     })
@@ -1622,12 +1724,10 @@ describe("alocacao.service", () => {
       expect(motoristaChegaATempo(motorista, contextoAs08)).toBe(true)
     })
 
-    it("encerrou 20:30, viagem 08:00 (apresentação 07:00): 10,5h — avisa, e a sugestão também não conta como a tempo", () => {
-      // Antes o aviso media até 08:00 (11,5h) e não avisava, enquanto a sugestão já
-      // colocava o motorista no grupo que viola o descanso: os dois discordavam.
+    it("encerrou 20:30, viagem 08:00 (apresentação 07:00): livre 07:30 — avisa checklist reduzido e não conta como a tempo", () => {
       const motorista = encerrouAs("20:30")
       expect(calcularAvisoDescanso(motorista, viagemAs08, hojeApresentacao)).toBe(
-        "Interjornada: motorista teve apenas 10.5h de descanso (mínimo 11h).",
+        "Checklist reduzido: motorista termina o descanso às 05/11 07:30, 30min antes da viagem (ideal: 1h).",
       )
       expect(motoristaChegaATempo(motorista, contextoAs08)).toBe(false)
     })
@@ -1644,7 +1744,7 @@ describe("alocacao.service", () => {
       ).toBe(true)
     })
 
-    it("seletor de motorista mostra o descanso conflitando com a viagem que termina 20:30", () => {
+    it("seletor de motorista mostra o descanso conflitando com a viagem que termina 21:30 (livre só 08:30)", () => {
       const motorista = {
         ...criarMotorista({}),
         viagens: [
@@ -1652,7 +1752,7 @@ describe("alocacao.service", () => {
             id: 80,
             status: "ALOCADA" as const,
             inicioPrevisto: new Date("2026-11-04T10:00:00-03:00"),
-            fimPrevisto: new Date("2026-11-04T20:30:00-03:00"),
+            fimPrevisto: new Date("2026-11-04T21:30:00-03:00"),
           },
         ],
       }

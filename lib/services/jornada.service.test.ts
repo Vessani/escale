@@ -7,6 +7,7 @@ import {
   mapearRegistrosJornada,
   obterStatusJornada,
   situacaoDoDia,
+  posicaoNoCiclo,
   codigoTrabalhandoNoDia,
   viagemEhTrabalhoNoDia,
   type PontoRegistroJornada,
@@ -123,6 +124,30 @@ describe("jornada.service", () => {
 
       it("quem sai da Folga depois de um Interno segue a contagem", () => {
         expect(codigoTrabalhandoNoDia(jornada(registro("04", 3), registro("05", 10)), dia("06"), hoje)).toBe(5)
+      })
+    })
+
+    describe("Interjornada (12): viagem caiu no dia — conta no ciclo como o Interno, não zera", () => {
+      it("no 4º dia ontem, Interjornada hoje vale o 5º: amanhã é o 6º, depois Folga", () => {
+        const comInterjornada = jornada(registro("04", 4), registro("05", 12))
+
+        expect(situacaoDoDia(comInterjornada, dia("06"), hoje).codigo).toBe(6)
+        expect(situacaoDoDia(comInterjornada, dia("07"), hoje).codigo).toBe(7)
+      })
+
+      it("o próprio dia continua aparecendo como Interjornada", () => {
+        expect(situacaoDoDia(jornada(registro("04", 3), registro("05", 12)), dia("05"), hoje)).toMatchObject({
+          codigo: 12,
+          fonte: "MANUAL",
+        })
+      })
+
+      it("Interjornada logo depois da Folga é o 1º dia", () => {
+        expect(situacaoDoDia(jornada(registro("04", 7), registro("05", 12)), dia("06"), hoje).codigo).toBe(2)
+      })
+
+      it("posição no ciclo do dia de Interjornada é a do dia trabalhado", () => {
+        expect(posicaoNoCiclo(jornada(registro("04", 3), registro("05", 12)), dia("05"), hoje)).toBe(4)
       })
     })
 
@@ -334,6 +359,11 @@ describe("jornada.service", () => {
       expect(calcularCodigoJornadaNoDia(10, new Date("2026-08-01T10:00:00"), hoje)).not.toBe(10)
     })
 
+    it("Interjornada (12) dura só 1 dia, como o Interno", () => {
+      expect(calcularCodigoJornadaNoDia(12, hoje, hoje)).toBe(12)
+      expect(calcularCodigoJornadaNoDia(12, new Date("2026-07-09T10:00:00"), hoje)).toBe(1)
+    })
+
     it("Exames (9) dura só 1 dia — no dia seguinte já retoma o ciclo normal a partir do código 1", () => {
       expect(calcularCodigoJornadaNoDia(9, hoje, hoje)).toBe(9)
       expect(calcularCodigoJornadaNoDia(9, new Date("2026-07-09T10:00:00"), hoje)).toBe(1)
@@ -354,9 +384,9 @@ describe("jornada.service", () => {
       expect(calcularCodigoJornadaNoDia(8, dia31Depois, hoje)).toBe(2)
     })
 
-    it("repassa sem alteração códigos fora da faixa 1-11 (dado inválido)", () => {
+    it("repassa sem alteração códigos fora da faixa 1-12 (dado inválido)", () => {
       expect(calcularCodigoJornadaNoDia(0, new Date("2026-07-09T10:00:00"), hoje)).toBe(0)
-      expect(calcularCodigoJornadaNoDia(12, new Date("2026-07-09T10:00:00"), hoje)).toBe(12)
+      expect(calcularCodigoJornadaNoDia(13, new Date("2026-07-09T10:00:00"), hoje)).toBe(13)
     })
   })
 
@@ -372,6 +402,7 @@ describe("jornada.service", () => {
       expect(obterStatusJornada(8).texto).toBe("Férias")
       expect(obterStatusJornada(9).texto).toBe("Exames")
       expect(obterStatusJornada(10).texto).toBe("Interno")
+      expect(obterStatusJornada(12).texto).toBe("Interjornada")
       expect(obterStatusJornada(11).texto).toBe("Manutenção")
     })
 

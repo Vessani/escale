@@ -6,7 +6,7 @@ import { calcularIntegracaoExigida, motoristaAutorizadoParaProduto, sugerirMotor
 import { integracoesFaltando } from "./alocacao/compatibilidade"
 import { instanteDoUltimoDiaDeJornada } from "./turno"
 import type { StatusViagem, TipoProduto } from "@prisma/client"
-import { marcarInternoQuemSaiuDaEscala, reconciliarFolgaMotoristasNoDiaAtual } from "./folga.service"
+import { marcarInterjornadaQuemSaiuDaEscala, reconciliarFolgaMotoristasNoDiaAtual } from "./folga.service"
 import { registrarAuditoria, type Ator } from "./auditoria.service"
 import { camposTravadosAlterados } from "./trava-chegada"
 import {
@@ -458,7 +458,7 @@ export async function editarViagemService(filialId: number, idViagem: number, da
         { inicioPrevisto: viagemAtualizada.inicioPrevisto, fimPrevisto: viagemAtualizada.fimPrevisto },
       ],
     )
-    await marcarInternoQuemSaiuDaEscala(tx, [viagemAtual.motoristaId, viagemAtual.motoristaAcompanhanteId], viagemAtual)
+    await marcarInterjornadaQuemSaiuDaEscala(tx, [viagemAtual.motoristaId, viagemAtual.motoristaAcompanhanteId], viagemAtual)
     await recalcularAvisosInterjornada(tx, filialId, [
       viagemAtual.motoristaId,
       viagemAtualizada.motoristaId,
@@ -496,7 +496,7 @@ export async function deletarViagemService(filialId: number, id: number, ator: A
       [viagemDeletada.motoristaId, viagemDeletada.motoristaAcompanhanteId],
       [{ inicioPrevisto: viagemDeletada.inicioPrevisto, fimPrevisto: viagemDeletada.fimPrevisto }],
     )
-    await marcarInternoQuemSaiuDaEscala(tx, [viagemAntes.motoristaId, viagemAntes.motoristaAcompanhanteId], viagemAntes)
+    await marcarInterjornadaQuemSaiuDaEscala(tx, [viagemAntes.motoristaId, viagemAntes.motoristaAcompanhanteId], viagemAntes)
     await recalcularAvisosInterjornada(tx, filialId, [viagemDeletada.motoristaId, viagemDeletada.motoristaAcompanhanteId])
     await registrarAuditoria(tx, {
       entidade: "Viagem",
