@@ -30,6 +30,44 @@ export function viagemEncerrada(status: StatusViagem): boolean {
   return (STATUS_ENCERRADOS_DASHBOARD as readonly StatusViagem[]).includes(status)
 }
 
+export type StatusAtivoDashboard = (typeof STATUS_ATIVOS_DASHBOARD)[number]
+
+/**
+ * Filtro de status da lista do Dashboard, vindo da URL (`?status=INICIADA,RETORNANDO`).
+ * Ignora o que não é status ativo (encerradas não estão na lista) e repetidos;
+ * vazio = sem filtro, todas as ativas. Na ordem de STATUS_ATIVOS_DASHBOARD.
+ */
+export function lerFiltroStatusDashboard(parametro: string | string[] | undefined): StatusAtivoDashboard[] {
+  const pedidos = new Set(
+    (Array.isArray(parametro) ? parametro.join(",") : (parametro ?? "")).split(",").map((valor) => valor.trim().toUpperCase()),
+  )
+  return STATUS_ATIVOS_DASHBOARD.filter((status) => pedidos.has(status))
+}
+
+/** Liga/desliga um status no filtro; o resultado já sai na ordem padrão. */
+export function alternarStatusNoFiltro(filtro: StatusAtivoDashboard[], status: StatusAtivoDashboard): StatusAtivoDashboard[] {
+  const marcados = new Set(filtro)
+  if (marcados.has(status)) marcados.delete(status)
+  else marcados.add(status)
+  return STATUS_ATIVOS_DASHBOARD.filter((s) => marcados.has(s))
+}
+
+/** URL do Dashboard com o filtro de status, mantendo o dia escolhido (`data`). */
+export function hrefDoFiltro(filtro: StatusAtivoDashboard[], data?: string) {
+  const parametros = new URLSearchParams()
+  if (data) parametros.set("data", data)
+  if (filtro.length) parametros.set("status", filtro.join(","))
+  const busca = parametros.toString()
+  return busca ? `/?${busca.replace(/%2C/g, ",")}` : "/"
+}
+
+/** As viagens da lista que passam no filtro (vazio = todas). */
+export function filtrarPorStatusDashboard<T extends { status: StatusViagem }>(viagens: T[], filtro: StatusAtivoDashboard[]): T[] {
+  if (filtro.length === 0) return viagens
+  const marcados = new Set<StatusViagem>(filtro)
+  return viagens.filter((viagem) => marcados.has(viagem.status))
+}
+
 /** Viagem que não saiu fica no painel por até tantos dias depois do início previsto (depois disso é lixo antigo, não pendência). */
 export const DIAS_NAO_SAIU_NO_DASHBOARD = 30
 
