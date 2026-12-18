@@ -3,12 +3,18 @@
 import { useMemo, useState, useTransition, type ReactNode } from "react"
 import type { StatusViagem } from "@prisma/client"
 import Link from "next/link"
-import { Check, CheckCircle2 } from "lucide-react"
+import { CheckCircle2 } from "lucide-react"
 import { Alert } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
 import { chamarAcao } from "@/lib/chamar-acao"
 import type { LinkGerado, RespostaLink } from "@/lib/services/link-aprovacao"
-import { frotaDaViagem, viagemSugerida } from "@/lib/services/link-aprovacao-regras"
+import {
+  TAMANHO_MAXIMO_MOTIVO_PEDIDO,
+  TAMANHO_MINIMO_MOTIVO_PEDIDO,
+  frotaDaViagem,
+  viagemSugerida,
+} from "@/lib/services/link-aprovacao-regras"
 import { formatarDiaMesHora } from "@/lib/utils/date-format"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 import { cn } from "@/lib/utils"
@@ -18,8 +24,8 @@ import { PainelEnvioWhatsApp } from "@/components/aprovacao/painel-envio-whatsap
  * Peças comuns dos formulários de pedido por link (FormEstouro, FormUber):
  * escolha de motorista e viagem, envio, tela de "Pedido registrado" com o
  * botão do WhatsApp e o rodapé Cancelar / Registrar. Cada formulário só
- * monta os campos dele (horas e motivos do estouro; origem, destino e
- * motivo do Uber).
+ * monta os campos dele (horas do estouro; origem e destino do Uber) e
+ * usa o CampoMotivo comum.
  *
  * `modo="motorista"`: o pedido é do próprio motorista (viagens já vêm só as
  * dele, campos grandes pro celular); `modo="escalador"`: escolhe o motorista.
@@ -206,36 +212,53 @@ export function PedidoRegistrado({
   )
 }
 
-/** Botão de uma opção da grade de motivos (marca/desmarca). */
-export function OpcaoMarcavel({
-  marcado,
-  bloqueado = false,
-  grande,
-  onClick,
-  children,
+/**
+ * Motivo do pedido, em texto livre: quem aprova quer saber o cliente, a
+ * situação — opções fixas não davam esse contexto. Mínimo e máximo iguais
+ * aos da validação (esquemaMotivoPedido).
+ */
+export function CampoMotivo({
+  pedido,
+  valor,
+  onChange,
+  placeholder,
 }: {
-  marcado: boolean
-  bloqueado?: boolean
-  grande: boolean
-  onClick: () => void
-  children: ReactNode
+  pedido: Pedido
+  valor: string
+  onChange: (valor: string) => void
+  placeholder: string
 }) {
+  const tamanho = valor.trim().length
+  const curto = tamanho > 0 && tamanho < TAMANHO_MINIMO_MOTIVO_PEDIDO
   return (
-    <button
-      type="button"
-      aria-pressed={marcado}
-      disabled={bloqueado}
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-2 rounded-md px-3 text-left text-sm transition-colors disabled:opacity-50",
-        grande ? "py-2.5" : "py-1.5",
-        marcado ? "bg-background font-medium text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      <Check className={cn("size-4 shrink-0 text-primary", !marcado && "invisible")} aria-hidden />
-      {children}
-    </button>
+    <label className={pedido.classes.rotulo}>
+      <span className="flex justify-between">
+        <span>Motivo</span>
+        <span className={cn("tabular-nums", curto && "text-amber-600")}>
+          {valor.length}/{TAMANHO_MAXIMO_MOTIVO_PEDIDO}
+        </span>
+      </span>
+      <Textarea
+        value={valor}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={TAMANHO_MAXIMO_MOTIVO_PEDIDO}
+        rows={3}
+        placeholder={placeholder}
+        className={cn(
+          "resize-y rounded-md bg-background px-2 py-1.5 text-foreground",
+          pedido.grande ? "min-h-24 text-base md:text-base" : "min-h-20 text-sm md:text-sm",
+        )}
+      />
+      <span className="font-normal">
+        Explique pra quem vai aprovar: cliente, viagem, o que aconteceu. Mínimo {TAMANHO_MINIMO_MOTIVO_PEDIDO} caracteres.
+      </span>
+    </label>
   )
+}
+
+/** Motivo já dá pra enviar (mesma regra do mínimo da validação). */
+export function motivoPreenchido(valor: string) {
+  return valor.trim().replace(/\s+/g, " ").length >= TAMANHO_MINIMO_MOTIVO_PEDIDO
 }
 
 /** Cancelar / Registrar e gerar link. */

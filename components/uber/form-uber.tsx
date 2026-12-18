@@ -1,13 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import type { MotivoUber } from "@prisma/client"
 import { Alert } from "@/components/ui/alert"
 import { pedirMeuUber, solicitarUber } from "@/lib/actions/uber"
-import { MOTIVOS_UBER, TAMANHO_MAXIMO_LOCAL_UBER, formatarMotivoUber } from "@/lib/services/uber-regras"
+import { TAMANHO_MAXIMO_LOCAL_UBER } from "@/lib/services/uber-regras"
 import {
+  CampoMotivo,
   CamposMotoristaViagem,
-  OpcaoMarcavel,
+  motivoPreenchido,
   PedidoRegistrado,
   RodapePedido,
   usePedidoLink,
@@ -36,28 +36,19 @@ export function FormUber({
   const pedido = usePedidoLink({ modo, viagens, motoristas, viagemInicial })
   const [origem, setOrigem] = useState("")
   const [destino, setDestino] = useState("")
-  const [motivo, setMotivo] = useState<MotivoUber | null>(null)
+  const [motivo, setMotivo] = useState("")
   const { campo, rotulo, linha } = pedido.classes
 
-  const completo = Boolean(pedido.temMotorista && origem.trim().length >= 3 && destino.trim().length >= 3 && motivo)
+  const completo = Boolean(pedido.temMotorista && origem.trim().length >= 3 && destino.trim().length >= 3 && motivoPreenchido(motivo))
 
-  const enviar = () => {
-    if (!motivo) return
+  const enviar = () =>
     pedido.enviar(({ motoristaId, viagemId }) => {
       const dados = { viagemId, origem, destino, motivo }
       return motoristaId === null ? pedirMeuUber(dados) : solicitarUber({ ...dados, motoristaId })
     })
-  }
 
   if (pedido.link) {
-    return (
-      <PedidoRegistrado
-        pedido={pedido}
-        link={pedido.link}
-        voltarHref={voltarHref}
-        resumo={`${motivo ? `${formatarMotivoUber(motivo)}: ` : ""}${origem.trim()} → ${destino.trim()}.`}
-      />
-    )
+    return <PedidoRegistrado pedido={pedido} link={pedido.link} voltarHref={voltarHref} resumo={`${origem.trim()} → ${destino.trim()}.`} />
   }
 
   return (
@@ -89,17 +80,12 @@ export function FormUber({
         </label>
       </div>
 
-      <div className={rotulo}>
-        Motivo
-        {/* Mesma grade dos motivos do estouro, mas escolhe um só. */}
-        <div role="group" aria-label="Motivo" className="grid grid-cols-2 gap-1 rounded-lg border bg-muted/40 p-1">
-          {MOTIVOS_UBER.map((opcao) => (
-            <OpcaoMarcavel key={opcao.valor} marcado={motivo === opcao.valor} grande={pedido.grande} onClick={() => setMotivo(opcao.valor)}>
-              {opcao.rotulo}
-            </OpcaoMarcavel>
-          ))}
-        </div>
-      </div>
+      <CampoMotivo
+        pedido={pedido}
+        valor={motivo}
+        onChange={setMotivo}
+        placeholder="Ex: Deixei a carreta na oficina em Joinville (cliente ABC) e preciso voltar ao hotel."
+      />
 
       <RodapePedido pedido={pedido} voltarHref={voltarHref} completo={completo} onEnviar={enviar} />
     </div>

@@ -37,7 +37,7 @@ const dados = (parcial: Record<string, unknown> = {}) => ({
   motoristaId: 7,
   viagemId: null as number | null,
   minutosExtras: 90,
-  motivos: ["CLIENTE_PRIORITARIO", "TRANSITO_LENTO"] as ("CLIENTE_PRIORITARIO" | "TRANSITO_LENTO")[],
+  motivo: "Cliente ABC só libera a descarga às 19h",
   ...parcial,
 })
 
@@ -60,7 +60,7 @@ describe("criarSolicitacaoEstouro", () => {
       filialId: FILIAL,
       motoristaId: 7,
       minutosExtras: 90,
-      motivos: ["CLIENTE_PRIORITARIO", "TRANSITO_LENTO"],
+      motivo: "Cliente ABC só libera a descarga às 19h",
       solicitadoPorId: "u1",
       solicitadoPorNome: "Alan",
       pedidoPeloMotorista: false,
@@ -161,7 +161,7 @@ describe("gerarNovoLinkEstouro / cancelarSolicitacaoEstouro", () => {
     id: 5,
     status: "PENDENTE",
     minutosExtras: 60,
-    motivos: ["ABASTECER"],
+    motivo: "Abastecer antes da serra",
     tokenHash: "antigo",
     motorista: { nome: "JOÃO" },
     viagem: null,

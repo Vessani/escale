@@ -2,7 +2,6 @@ import { CarTaxiFront } from "lucide-react"
 import { requireSessaoPaginaMotorista } from "@/lib/auth-guard"
 import { buscarViagensAbertasDoMotorista } from "@/lib/services/estouro-jornada.service"
 import { buscarSolicitacoesUber } from "@/lib/services/uber.service"
-import { formatarMotivoUber } from "@/lib/services/uber-regras"
 import { formatarDataHoraPtBr } from "@/lib/utils/date-format"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 import { CartaoMeuPedido, TelaPedidoMotorista } from "@/components/aprovacao/pedido-motorista"
@@ -34,12 +33,13 @@ export default async function MeuUberPage({ searchParams }: { searchParams: Prom
         <CartaoMeuPedido
           key={p.id}
           pedido={p}
-          titulo={formatarMotivoUber(p.motivo)}
+          titulo="Uber"
           detalhes={
             <>
               <p className="text-foreground/80">
                 {p.origem} → {p.destino}
               </p>
+              <p className="whitespace-pre-line break-words text-foreground/80">{p.motivo}</p>
               <p className="text-muted-foreground">pedido em {formatarDataHoraPtBr(p.criadoEm)}</p>
             </>
           }

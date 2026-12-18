@@ -1,5 +1,5 @@
 import { formatarDataHoraPtBr, formatarHoraLocal } from "@/lib/utils/date-format"
-import { formatarMinutos, formatarMotivos } from "@/lib/services/estouro-jornada-regras"
+import { formatarMinutos } from "@/lib/services/estouro-jornada-regras"
 import type { AutorizacaoEstouro } from "@/lib/services/relatorios/jornada-analise"
 
 /** "29/09" */
@@ -56,7 +56,7 @@ export function partesDaAutorizacao(a: AutorizacaoEstouro) {
     /** "27/10 14:05"; null se ainda não tem data de decisão. */
     quando: a.decididoEm ? `${formatarDiaCurto(a.decididoEm)} ${formatarHoraLocal(a.decididoEm)}` : null,
     extras: `+${formatarMinutos(a.minutosExtras)}`,
-    motivos: formatarMotivos(a.motivos),
+    motivo: a.motivo,
     pedidoPor: a.pedidoPeloMotorista ? "pelo motorista" : "pelo escalador",
   }
 }
@@ -69,8 +69,8 @@ export function descreverAutorizacoes(autorizacoes: readonly AutorizacaoEstouro[
   if (autorizacoes.length === 0) return "Sem autorização"
   return autorizacoes
     .map((a) => {
-      const { quem, quando, extras, motivos, pedidoPor } = partesDaAutorizacao(a)
-      return [`${quem}${quando ? ` em ${quando}` : ""}`, `${extras} (${motivos})`, `pedido ${pedidoPor}`].join(" · ")
+      const { quem, quando, extras, motivo, pedidoPor } = partesDaAutorizacao(a)
+      return [`${quem}${quando ? ` em ${quando}` : ""}`, `${extras} (${motivo})`, `pedido ${pedidoPor}`].join(" · ")
     })
     .join(" | ")
 }

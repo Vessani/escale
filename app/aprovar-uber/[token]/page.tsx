@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import { MotoristaEViagemAprovacao, PaginaAprovacao } from "@/components/aprovacao/pagina-aprovacao"
 import { decidirUber } from "@/lib/actions/uber-publico"
 import { buscarUberPorToken } from "@/lib/services/uber.service"
-import { formatarMotivoUber } from "@/lib/services/uber-regras"
 import { esquemaTokenLink } from "@/lib/validation/link-aprovacao"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 
@@ -32,7 +31,7 @@ export default async function AprovarUberPage({ params }: { params: Promise<{ to
           <dt className="text-muted-foreground">Destino</dt>
           <dd>{pedido.destino}</dd>
           <dt className="text-muted-foreground">Motivo</dt>
-          <dd className="font-medium">{formatarMotivoUber(pedido.motivo)}</dd>
+          <dd className="whitespace-pre-line break-words font-medium">{pedido.motivo}</dd>
         </>
       )}
     </PaginaAprovacao>

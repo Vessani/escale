@@ -697,17 +697,6 @@
     CANCELADO
   }
 
-  // Motivos fixos do pedido (o motorista marca até 3) — rótulos em
-  // MOTIVOS_ESTOURO (lib/services/estouro-jornada-regras.ts).
-  enum MotivoEstouro {
-    CLIENTE_PRIORITARIO
-    TRANSITO_LENTO
-    CHEGAR_HOTEL
-    CHEGAR_CLIENTE
-    CHEGAR_CDL
-    ABASTECER
-  }
-
   model EstouroJornada {
     id              Int           @id @default(autoincrement())
     filialId        Int
@@ -720,8 +709,9 @@
     // Em minutos (inteiro), como os centavos de DespesaViagem — sem
     // arredondamento de decimal. Teto em LIMITE_MINUTOS_ESTOURO.
     minutosExtras   Int
-    // De 1 a MAXIMO_MOTIVOS_ESTOURO, sem repetir (validado no Zod).
-    motivos         MotivoEstouro[]
+    // Texto livre escrito por quem pede (cliente, situação...) — o gestor
+    // precisa do contexto pra decidir. Limites em lib/services/link-aprovacao-regras.ts.
+    motivo          String        @db.VarChar(300)
     status          StatusEstouro @default(PENDENTE)
     // Só o hash (SHA-256) do token do link fica no banco: quem ler a tabela
     // não consegue montar um link válido. Trocado a cada "gerar novo link".
@@ -761,15 +751,6 @@
     CANCELADO
   }
 
-  // Motivo fixo do pedido (um por pedido) — rótulos em MOTIVOS_UBER
-  // (lib/services/uber-regras.ts).
-  enum MotivoUber {
-    PERNOITE
-    MANUTENCAO
-    BUSCAR_FROTA
-    RENDER_MOTORISTA
-  }
-
   model SolicitacaoUber {
     id              Int         @id @default(autoincrement())
     filialId        Int
@@ -783,7 +764,8 @@
     // Texto livre (endereço, posto, cidade) — teto em TAMANHO_MAXIMO_LOCAL_UBER.
     origem          String      @db.VarChar(150)
     destino         String      @db.VarChar(150)
-    motivo          MotivoUber
+    // Texto livre, como no estouro (ver EstouroJornada.motivo).
+    motivo          String      @db.VarChar(300)
     status          StatusUber  @default(PENDENTE)
     // Só o hash (SHA-256) do token do link fica no banco (ver lib/services/link-aprovacao.ts).
     tokenHash       String      @unique @db.VarChar(64)

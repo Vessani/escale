@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { buscarSolicitacoesUber } from "@/lib/services/uber.service"
-import { formatarMotivoUber } from "@/lib/services/uber-regras"
 import { CLASSE_SITUACAO, ROTULO_SITUACAO } from "@/lib/services/link-aprovacao-regras"
 import { formatarDataHoraPtBr } from "@/lib/utils/date-format"
 import { formatarNomeProprio } from "@/lib/utils/texto"
@@ -93,7 +92,11 @@ export default async function UberPage() {
                       → {p.destino}
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatarMotivoUber(p.motivo)}</TableCell>
+                  <TableCell className="max-w-72">
+                    <div className="line-clamp-2 break-words whitespace-normal" title={p.motivo}>
+                      {p.motivo}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={CLASSE_SITUACAO[p.situacao]}>
                       {ROTULO_SITUACAO[p.situacao]}

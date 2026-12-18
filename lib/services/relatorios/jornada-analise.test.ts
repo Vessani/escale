@@ -187,7 +187,7 @@ describe("estourosDeJornada", () => {
     decididoEm: h(criadoEm),
     decididoPorNome: "Roberto",
     minutosExtras: 90,
-    motivos: ["TRANSITO_LENTO"],
+    motivo: "Trânsito lento",
     pedidoPeloMotorista: true,
     ...extra,
   })
@@ -286,7 +286,7 @@ describe("ciclosDe72h", () => {
         decididoEm: null,
         decididoPorNome: "Roberto",
         minutosExtras: 60,
-        motivos: ["ABASTECER"],
+        motivo: "Abastecer",
         pedidoPeloMotorista: true,
       },
       {
@@ -296,7 +296,7 @@ describe("ciclosDe72h", () => {
         decididoEm: null,
         decididoPorNome: "Carla",
         minutosExtras: 120,
-        motivos: ["CHEGAR_CDL"],
+        motivo: "Chegar ao CDL",
         pedidoPeloMotorista: false,
       },
     ]
