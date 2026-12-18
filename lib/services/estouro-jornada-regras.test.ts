@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest"
-import {
-  LIMITE_MINUTOS_ESTOURO,
-  OPCOES_MINUTOS_ESTOURO,
-  formatarMinutos,
-  formatarMotivos,
-  montarMensagemWhatsApp,
-} from "./estouro-jornada-regras"
+import { LIMITE_MINUTOS_ESTOURO, OPCOES_MINUTOS_ESTOURO, formatarMinutos, montarMensagemWhatsApp } from "./estouro-jornada-regras"
 import { montarLinkWhatsApp } from "./link-aprovacao-regras"
 
 describe("formatarMinutos", () => {
@@ -24,27 +18,19 @@ describe("OPCOES_MINUTOS_ESTOURO", () => {
   })
 })
 
-describe("formatarMotivos", () => {
-  it("junta os rótulos na ordem da lista, não na ordem do clique", () => {
-    expect(formatarMotivos(["ABASTECER", "CLIENTE_PRIORITARIO"])).toBe("Cliente prioritário, Abastecer")
-    expect(formatarMotivos(["CHEGAR_HOTEL"])).toBe("Chegar no hotel")
-    expect(formatarMotivos(["ABASTECER", "CHEGAR_CDL"])).toBe("Chegar ao CDL, Abastecer")
-  })
-})
-
 describe("mensagem e link do WhatsApp", () => {
   it("monta o texto com a viagem quando tem, e o link de compartilhar (sem número: a pessoa escolhe o grupo)", () => {
     const mensagem = montarMensagemWhatsApp({
       motorista: "JOÃO DA SILVA",
       viagem: { numViagem: "123456", cavalo: "ABC1D23", carreta: "DEF4G56" },
       minutosExtras: 90,
-      motivos: ["TRANSITO_LENTO", "CHEGAR_CLIENTE"],
+      motivo: "Trânsito parado na BR-101, cliente ABC espera até 20h",
       solicitante: "Alan",
       url: "https://escalador.app/aprovar-estouro/abc",
     })
     expect(mensagem).toContain("Viagem: 123456 · Frota ABC1D23 / DEF4G56")
     expect(mensagem).toContain("Horas extras: 1h30")
-    expect(mensagem).toContain("Motivo: Trânsito lento, Chegar no cliente")
+    expect(mensagem).toContain("Motivo: Trânsito parado na BR-101, cliente ABC espera até 20h")
     expect(mensagem.endsWith("Gestor, aprove ou recuse: https://escalador.app/aprovar-estouro/abc")).toBe(true)
 
     const link = montarLinkWhatsApp(mensagem)
@@ -57,7 +43,7 @@ describe("mensagem e link do WhatsApp", () => {
       motorista: "X",
       viagem: null,
       minutosExtras: 30,
-      motivos: ["ABASTECER"],
+      motivo: "Abastecer antes da serra",
       solicitante: null,
       url: "u",
     })

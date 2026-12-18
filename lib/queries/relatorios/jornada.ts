@@ -116,7 +116,7 @@ export async function buscarAutorizacoesEstouro(filialId: number, desde: Date, a
       decididoEm: true,
       decididoPorNome: true,
       minutosExtras: true,
-      motivos: true,
+      motivo: true,
       pedidoPeloMotorista: true,
     },
   })

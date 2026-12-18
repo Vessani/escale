@@ -33,7 +33,7 @@ const dados = (parcial: Record<string, unknown> = {}) => ({
   viagemId: null as number | null,
   origem: "Posto Graal, BR-101 km 120",
   destino: "Hotel Ibis, Joinville",
-  motivo: "PERNOITE" as const,
+  motivo: "Carreta na oficina, voltar ao hotel",
   ...parcial,
 })
 
@@ -57,7 +57,7 @@ describe("criarSolicitacaoUber", () => {
       motoristaId: 7,
       origem: "Posto Graal, BR-101 km 120",
       destino: "Hotel Ibis, Joinville",
-      motivo: "PERNOITE",
+      motivo: "Carreta na oficina, voltar ao hotel",
       solicitadoPorNome: "Alan",
       pedidoPeloMotorista: false,
       expiraEm: new Date("2026-10-28T00:00:00Z"),
@@ -69,7 +69,7 @@ describe("criarSolicitacaoUber", () => {
     expect(mensagem).toContain("*Solicitação de Uber*")
     expect(mensagem).toContain("Origem: Posto Graal, BR-101 km 120")
     expect(mensagem).toContain("Destino: Hotel Ibis, Joinville")
-    expect(mensagem).toContain("Motivo: Pernoite")
+    expect(mensagem).toContain("Motivo: Carreta na oficina, voltar ao hotel")
     expect(mensagem).toContain(link.url)
 
     // A auditoria nunca recebe o hash do token.
@@ -157,7 +157,7 @@ describe("gerarNovoLinkUber / cancelarSolicitacaoUber", () => {
     status: "PENDENTE",
     origem: "A",
     destino: "B",
-    motivo: "MANUTENCAO",
+    motivo: "Levar a carreta à oficina",
     tokenHash: "antigo",
     motorista: { nome: "JOÃO" },
     viagem: null,
@@ -173,7 +173,7 @@ describe("gerarNovoLinkUber / cancelarSolicitacaoUber", () => {
     expect(where).toEqual({ id: 5, filialId: FILIAL, motoristaId: 7, status: "PENDENTE" })
     expect(data.tokenHash).toBe(hashDoToken(link.url.split("/").at(-1)!))
     expect(data.expiraEm).toEqual(new Date("2026-10-28T00:00:00Z"))
-    expect(decodeURIComponent(link.linkWhatsApp)).toContain("Motivo: Manutenção")
+    expect(decodeURIComponent(link.linkWhatsApp)).toContain("Motivo: Levar a carreta à oficina")
   })
 
   it("não gera link novo pra pedido já decidido", async () => {

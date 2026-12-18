@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { MotoristaEViagemAprovacao, PaginaAprovacao } from "@/components/aprovacao/pagina-aprovacao"
 import { decidirEstouro } from "@/lib/actions/estouro-jornada-publico"
 import { buscarEstouroPorToken } from "@/lib/services/estouro-jornada.service"
-import { formatarMinutos, formatarMotivos } from "@/lib/services/estouro-jornada-regras"
+import { formatarMinutos } from "@/lib/services/estouro-jornada-regras"
 import { esquemaTokenLink } from "@/lib/validation/link-aprovacao"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 
@@ -31,8 +31,8 @@ export default async function AprovarEstouroPage({ params }: { params: Promise<{
           <MotoristaEViagemAprovacao motorista={formatarNomeProprio(estouro.motorista.nome)} viagem={estouro.viagem} />
           <dt className="text-muted-foreground">Horas extras</dt>
           <dd className="text-2xl font-semibold tabular-nums">{formatarMinutos(estouro.minutosExtras)}</dd>
-          <dt className="text-muted-foreground">Motivos</dt>
-          <dd>{formatarMotivos(estouro.motivos)}</dd>
+          <dt className="text-muted-foreground">Motivo</dt>
+          <dd className="whitespace-pre-line break-words">{estouro.motivo}</dd>
         </>
       )}
     </PaginaAprovacao>

@@ -1,6 +1,6 @@
-import type { MotivoUber } from "@prisma/client"
 import { z } from "@/lib/validation/zod"
-import { MOTIVOS_UBER, TAMANHO_MAXIMO_LOCAL_UBER } from "@/lib/services/uber-regras"
+import { TAMANHO_MAXIMO_LOCAL_UBER } from "@/lib/services/uber-regras"
+import { esquemaMotivoPedido } from "@/lib/validation/link-aprovacao"
 
 const local = (campo: string) =>
   z
@@ -15,7 +15,7 @@ export const esquemaUberMotorista = z
     viagemId: z.number().int().positive().nullable(),
     origem: local("a origem"),
     destino: local("o destino"),
-    motivo: z.enum(MOTIVOS_UBER.map((m) => m.valor) as [MotivoUber, ...MotivoUber[]], { error: "Escolha o motivo." }),
+    motivo: esquemaMotivoPedido,
   })
   .refine((d) => d.origem.toLocaleLowerCase("pt-BR") !== d.destino.toLocaleLowerCase("pt-BR"), {
     message: "Origem e destino estão iguais.",

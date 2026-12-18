@@ -16,6 +16,14 @@ export const VALIDADE_LINK_HORAS = 12
 export const TAMANHO_MAXIMO_OBSERVACAO_GESTOR = 300
 export const TAMANHO_MAXIMO_NOME_DECISOR = 80
 
+/**
+ * Motivo do pedido (Uber, estouro): texto livre de quem pede. Opções fixas
+ * não davam ao gestor o contexto (cliente, situação) — o mínimo obriga a
+ * escrever mais que "trânsito". Máximo = tamanho da coluna.
+ */
+export const TAMANHO_MINIMO_MOTIVO_PEDIDO = 10
+export const TAMANHO_MAXIMO_MOTIVO_PEDIDO = 300
+
 /** Os status gravados (enum StatusEstouro / StatusUber no schema — mesmos valores). */
 type StatusPedidoLink = "PENDENTE" | "APROVADO" | "RECUSADO" | "CANCELADO"
 

@@ -5,7 +5,6 @@
  * comum a todo pedido por link (validade, situação, wa.me), em
  * link-aprovacao-regras.ts.
  */
-import type { MotivoEstouro } from "@prisma/client"
 import { linhasDaViagem, type ViagemDoPedidoComFrota } from "@/lib/services/link-aprovacao-regras"
 
 /**
@@ -17,28 +16,6 @@ export const LIMITE_MINUTOS_ESTOURO = 120
 
 /** Passo das opções do formulário (0h30, 1h00, 1h30...). */
 export const PASSO_MINUTOS_ESTOURO = 30
-
-/** Quantos motivos o pedido pode marcar. */
-export const MAXIMO_MOTIVOS_ESTOURO = 3
-
-/** Os motivos que dá pra escolher, na ordem da tela. Pra mudar a lista: enum MotivoEstouro no schema + aqui. */
-export const MOTIVOS_ESTOURO: ReadonlyArray<{ valor: MotivoEstouro; rotulo: string }> = [
-  { valor: "CLIENTE_PRIORITARIO", rotulo: "Cliente prioritário" },
-  { valor: "TRANSITO_LENTO", rotulo: "Trânsito lento" },
-  { valor: "CHEGAR_HOTEL", rotulo: "Chegar no hotel" },
-  { valor: "CHEGAR_CLIENTE", rotulo: "Chegar no cliente" },
-  { valor: "CHEGAR_CDL", rotulo: "Chegar ao CDL" },
-  { valor: "ABASTECER", rotulo: "Abastecer" },
-]
-
-const ROTULO_MOTIVO = Object.fromEntries(MOTIVOS_ESTOURO.map((m) => [m.valor, m.rotulo])) as Record<MotivoEstouro, string>
-
-/** ["TRANSITO_LENTO", "ABASTECER"] → "Trânsito lento, Abastecer" (na ordem da lista, não na do clique). */
-export function formatarMotivos(motivos: readonly MotivoEstouro[]): string {
-  return MOTIVOS_ESTOURO.filter((m) => motivos.includes(m.valor))
-    .map((m) => ROTULO_MOTIVO[m.valor])
-    .join(", ")
-}
 
 /** Caminho público (sem login) da página de aprovação — fora do proxy de autenticação. */
 export const CAMINHO_APROVACAO = "/aprovar-estouro"
@@ -60,7 +37,7 @@ type DadosMensagem = {
   motorista: string
   viagem: ViagemDoPedidoComFrota | null
   minutosExtras: number
-  motivos: readonly MotivoEstouro[]
+  motivo: string
   solicitante: string | null
   url: string
 }
@@ -72,7 +49,7 @@ export function montarMensagemWhatsApp(d: DadosMensagem): string {
     `Motorista: ${d.motorista}`,
     ...linhasDaViagem(d.viagem),
     `Horas extras: ${formatarMinutos(d.minutosExtras)}`,
-    `Motivo: ${formatarMotivos(d.motivos)}`,
+    `Motivo: ${d.motivo}`,
     ...(d.solicitante ? [`Pedido por: ${d.solicitante}`] : []),
     "",
     `Gestor, aprove ou recuse: ${d.url}`,

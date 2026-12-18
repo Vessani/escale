@@ -21,7 +21,7 @@ export function AutorizacaoEstouroCelula({ autorizacoes }: { autorizacoes: reado
   return (
     <div className="space-y-1.5">
       {autorizacoes.map((a) => {
-        const { quem, quando, extras, motivos, pedidoPor } = partesDaAutorizacao(a)
+        const { quem, quando, extras, motivo, pedidoPor } = partesDaAutorizacao(a)
         return (
           <div key={a.id} className="text-xs">
             <span className="flex items-center gap-1 font-medium text-foreground">
@@ -32,8 +32,8 @@ export function AutorizacaoEstouroCelula({ autorizacoes }: { autorizacoes: reado
               {quando && `${quando} · `}
               {extras} · {pedidoPor}
             </span>
-            <span className="block max-w-56 truncate text-muted-foreground" title={motivos}>
-              {motivos}
+            <span className="block max-w-56 truncate text-muted-foreground" title={motivo}>
+              {motivo}
             </span>
           </div>
         )

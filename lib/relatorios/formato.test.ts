@@ -10,7 +10,7 @@ const autorizacao = (extra: Partial<AutorizacaoEstouro> = {}): AutorizacaoEstour
   decididoEm: new Date("2026-10-27T17:05:00Z"),
   decididoPorNome: "Roberto",
   minutosExtras: 90,
-  motivos: ["TRANSITO_LENTO"],
+  motivo: "Trânsito lento",
   pedidoPeloMotorista: true,
   ...extra,
 })
@@ -21,7 +21,7 @@ describe("partesDaAutorizacao", () => {
       quem: "Roberto",
       quando: "27/10 14:05",
       extras: "+1h30",
-      motivos: "Trânsito lento",
+      motivo: "Trânsito lento",
       pedidoPor: "pelo motorista",
     })
   })

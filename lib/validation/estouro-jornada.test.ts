@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest"
 import { esquemaSolicitacaoMotorista } from "./estouro-jornada"
 
-const pedido = (parcial: Record<string, unknown> = {}) => ({ viagemId: null, minutosExtras: 60, motivos: ["ABASTECER"], ...parcial })
+const pedido = (parcial: Record<string, unknown> = {}) => ({
+  viagemId: null,
+  minutosExtras: 60,
+  motivo: "Cliente ABC só libera a descarga às 19h",
+  ...parcial,
+})
 
 describe("esquemaSolicitacaoMotorista", () => {
-  it("aceita de 1 a 3 motivos da lista", () => {
-    expect(esquemaSolicitacaoMotorista.safeParse(pedido()).success).toBe(true)
-    expect(
-      esquemaSolicitacaoMotorista.safeParse(pedido({ motivos: ["CLIENTE_PRIORITARIO", "TRANSITO_LENTO", "CHEGAR_HOTEL"] })).success,
-    ).toBe(true)
+  it("aceita o motivo escrito por quem pede", () => {
+    expect(esquemaSolicitacaoMotorista.parse(pedido()).motivo).toBe("Cliente ABC só libera a descarga às 19h")
   })
 
-  it("recusa sem motivo, com mais de 3, repetido ou fora da lista", () => {
-    expect(esquemaSolicitacaoMotorista.safeParse(pedido({ motivos: [] })).success).toBe(false)
-    expect(
-      esquemaSolicitacaoMotorista.safeParse(pedido({ motivos: ["CLIENTE_PRIORITARIO", "TRANSITO_LENTO", "CHEGAR_HOTEL", "ABASTECER"] }))
-        .success,
-    ).toBe(false)
-    expect(esquemaSolicitacaoMotorista.safeParse(pedido({ motivos: ["ABASTECER", "ABASTECER"] })).success).toBe(false)
-    expect(esquemaSolicitacaoMotorista.safeParse(pedido({ motivos: ["DORMIR"] })).success).toBe(false)
+  it("recusa sem motivo, curto demais ou acima de 300 caracteres", () => {
+    expect(esquemaSolicitacaoMotorista.safeParse(pedido({ motivo: undefined })).success).toBe(false)
+    expect(esquemaSolicitacaoMotorista.safeParse(pedido({ motivo: "Trânsito" })).success).toBe(false)
+    expect(esquemaSolicitacaoMotorista.safeParse(pedido({ motivo: "x".repeat(301) })).success).toBe(false)
+    // As opções fixas antigas não valem mais como lista.
+    expect(esquemaSolicitacaoMotorista.safeParse(pedido({ motivo: ["ABASTECER"] })).success).toBe(false)
   })
 
   it("horas extras: só de 30 em 30 minutos, até 2h", () => {

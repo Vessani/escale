@@ -1,7 +1,7 @@
 import { Hourglass } from "lucide-react"
 import { requireSessaoPaginaMotorista } from "@/lib/auth-guard"
 import { buscarEstouros, buscarViagensAbertasDoMotorista } from "@/lib/services/estouro-jornada.service"
-import { formatarMinutos, formatarMotivos } from "@/lib/services/estouro-jornada-regras"
+import { formatarMinutos } from "@/lib/services/estouro-jornada-regras"
 import { formatarDataHoraPtBr } from "@/lib/utils/date-format"
 import { formatarNomeProprio } from "@/lib/utils/texto"
 import { CartaoMeuPedido, TelaPedidoMotorista } from "@/components/aprovacao/pedido-motorista"
@@ -35,9 +35,10 @@ export default async function MeuEstouroPage({ searchParams }: { searchParams: P
           pedido={p}
           titulo={formatarMinutos(p.minutosExtras)}
           detalhes={
-            <p className="text-muted-foreground">
-              {formatarMotivos(p.motivos)} · pedido em {formatarDataHoraPtBr(p.criadoEm)}
-            </p>
+            <>
+              <p className="whitespace-pre-line break-words text-foreground/80">{p.motivo}</p>
+              <p className="text-muted-foreground">pedido em {formatarDataHoraPtBr(p.criadoEm)}</p>
+            </>
           }
           acoes={<AcoesEstouro id={p.id} motorista={formatarNomeProprio(p.motorista.nome)} doMotorista />}
         />

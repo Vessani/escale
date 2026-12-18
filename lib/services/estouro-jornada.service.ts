@@ -1,4 +1,3 @@
-import type { MotivoEstouro } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { ErroDeDominio } from "@/lib/errors"
 import { registrarAuditoria, type Ator } from "@/lib/services/auditoria.service"
@@ -35,7 +34,7 @@ type DadosSolicitacao = {
   motoristaId: number
   viagemId: number | null
   minutosExtras: number
-  motivos: MotivoEstouro[]
+  motivo: string
 }
 
 export async function criarSolicitacaoEstouro(
@@ -70,7 +69,7 @@ export async function criarSolicitacaoEstouro(
         motoristaId: motorista.id,
         viagemId: dados.viagemId,
         minutosExtras: dados.minutosExtras,
-        motivos: dados.motivos,
+        motivo: dados.motivo,
         tokenHash,
         expiraEm: expiracaoDoLink(agora),
         solicitadoPorId: ator.usuarioId,
@@ -86,7 +85,7 @@ export async function criarSolicitacaoEstouro(
     motorista: motorista.nome,
     viagem,
     minutosExtras: estouro.minutosExtras,
-    motivos: estouro.motivos,
+    motivo: estouro.motivo,
     solicitante: ator.usuarioNome,
     url,
   })
@@ -142,7 +141,7 @@ export async function gerarNovoLinkEstouro(
     motorista: antes.motorista.nome,
     viagem: antes.viagem,
     minutosExtras: antes.minutosExtras,
-    motivos: antes.motivos,
+    motivo: antes.motivo,
     solicitante: ator.usuarioNome,
     url,
   })
@@ -173,7 +172,7 @@ export async function cancelarSolicitacaoEstouro(filialId: number, id: number, a
 export async function buscarEstouroPorToken(token: string, agora = new Date()) {
   const estouro = await prisma.estouroJornada.findUnique({
     where: { tokenHash: hashDoToken(token) },
-    select: { ...CAMPOS_PUBLICOS_DO_PEDIDO, minutosExtras: true, motivos: true },
+    select: { ...CAMPOS_PUBLICOS_DO_PEDIDO, minutosExtras: true, motivo: true },
   })
   if (!estouro) return null
   return { ...estouro, situacao: situacaoDoPedido(estouro, agora) }
@@ -226,7 +225,7 @@ const CAMPOS_LISTA = {
   status: true,
   expiraEm: true,
   minutosExtras: true,
-  motivos: true,
+  motivo: true,
   solicitadoPorNome: true,
   pedidoPeloMotorista: true,
   criadoEm: true,

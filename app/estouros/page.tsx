@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { buscarEstouros } from "@/lib/services/estouro-jornada.service"
-import { formatarMinutos, formatarMotivos } from "@/lib/services/estouro-jornada-regras"
+import { formatarMinutos } from "@/lib/services/estouro-jornada-regras"
 import { CLASSE_SITUACAO, ROTULO_SITUACAO } from "@/lib/services/link-aprovacao-regras"
 import { formatarDataHoraPtBr } from "@/lib/utils/date-format"
 import { formatarNomeProprio } from "@/lib/utils/texto"
@@ -63,7 +63,7 @@ export default async function EstourosPage() {
                 <TableHead>Motorista</TableHead>
                 <TableHead>Viagem</TableHead>
                 <TableHead>Extra</TableHead>
-                <TableHead>Motivos</TableHead>
+                <TableHead>Motivo</TableHead>
                 <TableHead>Situação</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -85,7 +85,11 @@ export default async function EstourosPage() {
                     <CelulaViagemDoPedido viagem={e.viagem} />
                   </TableCell>
                   <TableCell className="tabular-nums">{formatarMinutos(e.minutosExtras)}</TableCell>
-                  <TableCell className="max-w-64">{formatarMotivos(e.motivos)}</TableCell>
+                  <TableCell className="max-w-72">
+                    <div className="line-clamp-2 break-words whitespace-normal" title={e.motivo}>
+                      {e.motivo}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={CLASSE_SITUACAO[e.situacao]}>
                       {ROTULO_SITUACAO[e.situacao]}

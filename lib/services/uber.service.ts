@@ -1,4 +1,3 @@
-import type { MotivoUber } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { ErroDeDominio } from "@/lib/errors"
 import { registrarAuditoria, type Ator } from "@/lib/services/auditoria.service"
@@ -34,7 +33,7 @@ type DadosSolicitacao = {
   viagemId: number | null
   origem: string
   destino: string
-  motivo: MotivoUber
+  motivo: string
 }
 
 export async function criarSolicitacaoUber(

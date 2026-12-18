@@ -15,8 +15,6 @@ import { formatarNomeProprio } from "@/lib/utils/texto"
 import { cn } from "@/lib/utils"
 import { formatDateTimeForInput } from "@/lib/utils/date-format"
 
-const MOTIVOS_SUGERIDOS = ["Estouro de jornada", "Revezamento / escala", "Problema de saúde", "Problema mecânico", "Questão pessoal"]
-
 /**
  * Troca de motorista no meio da viagem. `modo="motorista"`: o próprio
  * motorista passa a viagem (e volta pra lista dele, porque deixa de ser
@@ -122,18 +120,12 @@ export function FormTrocaMotorista({
       <label className="grid gap-1 text-xs font-medium text-muted-foreground">
         Motivo
         <Input
-          list={`motivos-troca-${viagemId}`}
-          placeholder="Escolha ou escreva"
+          placeholder="Ex: Jornada do João estourando em Joinville; Pedro assume até o cliente ABC"
           maxLength={TAMANHO_MAXIMO_MOTIVO_TROCA}
           value={motivo}
           onChange={(e) => setMotivo(e.target.value)}
           className={campo}
         />
-        <datalist id={`motivos-troca-${viagemId}`}>
-          {MOTIVOS_SUGERIDOS.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
       </label>
       <div className="flex gap-2">
         {aoCancelar && (

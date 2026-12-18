@@ -1,33 +1,32 @@
 import { describe, expect, it } from "vitest"
 import { esquemaUberEscalador, esquemaUberMotorista } from "./uber"
-import { MOTIVOS_UBER, formatarMotivoUber } from "@/lib/services/uber-regras"
 
 const pedido = (parcial: Record<string, unknown> = {}) => ({
   viagemId: null,
   origem: "Posto Graal",
   destino: "Hotel Ibis",
-  motivo: "PERNOITE",
+  motivo: "Carreta na oficina, voltar ao hotel",
   ...parcial,
 })
 
-describe("motivos do Uber", () => {
-  it("são os quatro combinados, na ordem da tela", () => {
-    expect(MOTIVOS_UBER.map((m) => m.rotulo)).toEqual(["Pernoite", "Manutenção", "Buscar frota", "Render motorista"])
-    expect(formatarMotivoUber("RENDER_MOTORISTA")).toBe("Render motorista")
-  })
-})
-
 describe("esquemaUberMotorista", () => {
-  it("aceita origem, destino e um motivo da lista", () => {
-    for (const motivo of ["PERNOITE", "MANUTENCAO", "BUSCAR_FROTA", "RENDER_MOTORISTA"]) {
-      expect(esquemaUberMotorista.safeParse(pedido({ motivo })).success).toBe(true)
-    }
+  it("aceita origem, destino e o motivo escrito por quem pede", () => {
+    expect(esquemaUberMotorista.safeParse(pedido()).success).toBe(true)
   })
 
-  it("recusa motivo fora da lista, sem motivo, ou vários", () => {
-    expect(esquemaUberMotorista.safeParse(pedido({ motivo: "PASSEIO" })).success).toBe(false)
+  it("motivo: obrigatório, de 10 a 300 caracteres", () => {
     expect(esquemaUberMotorista.safeParse(pedido({ motivo: undefined })).success).toBe(false)
-    expect(esquemaUberMotorista.safeParse(pedido({ motivo: ["PERNOITE", "MANUTENCAO"] })).success).toBe(false)
+    expect(esquemaUberMotorista.safeParse(pedido({ motivo: "   " })).success).toBe(false)
+    const curto = esquemaUberMotorista.safeParse(pedido({ motivo: "Pernoite" }))
+    expect(curto.success).toBe(false)
+    expect(curto.error?.issues[0].message).toBe("Descreva o motivo (pelo menos 10 caracteres).")
+    expect(esquemaUberMotorista.safeParse(pedido({ motivo: "x".repeat(300) })).success).toBe(true)
+    expect(esquemaUberMotorista.safeParse(pedido({ motivo: "x".repeat(301) })).success).toBe(false)
+  })
+
+  it("motivo: tira os espaços das pontas e junta os repetidos (não conta pro mínimo)", () => {
+    expect(esquemaUberMotorista.parse(pedido({ motivo: "  Voltar   ao\n\nhotel  " })).motivo).toBe("Voltar ao hotel")
+    expect(esquemaUberMotorista.safeParse(pedido({ motivo: "a          b" })).success).toBe(false)
   })
 
   it("origem e destino: obrigatórios, até 150 caracteres e diferentes entre si", () => {

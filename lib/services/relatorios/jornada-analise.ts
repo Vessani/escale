@@ -1,4 +1,4 @@
-import type { MotivoEstouro, TipoMotorista, Turno } from "@prisma/client"
+import type { TipoMotorista, Turno } from "@prisma/client"
 import { inicioDoDia } from "@/lib/utils/date-format"
 import { MAX_DIAS_SEM_FOLGA, folgaEstourada } from "@/lib/services/dias-sem-folga"
 import { MINIMO_HORAS_ENTRE_FOLGAS, MINIMO_HORAS_ENTRE_JORNADAS } from "@/lib/services/alocacao/disponibilidade"
@@ -257,7 +257,7 @@ export type AutorizacaoEstouro = {
   decididoEm: Date | null
   decididoPorNome: string | null
   minutosExtras: number
-  motivos: MotivoEstouro[]
+  motivo: string
   pedidoPeloMotorista: boolean
 }
 
