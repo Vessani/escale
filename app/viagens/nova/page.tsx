@@ -274,7 +274,7 @@ export default function NovaViagemPage() {
                   <p className="text-red-500 text-sm font-medium">{form.formState.errors.entregas.root.message}</p>
                 )}
 
-                <EntregasFieldArray control={form.control} mostrarCamposComplementares />
+                <EntregasFieldArray control={form.control} />
 
                 <div className="sticky bottom-0 -mx-4 -mb-4 mt-6 p-4 bg-card border-t border-border flex justify-end shadow-[0_-4px_6px_-1px_rgb(0,0,0,0.05)] md:-mx-8 md:-mb-8">
                   <Button type="submit" disabled={form.formState.isSubmitting} className="w-48 shadow-md">

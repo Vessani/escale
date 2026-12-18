@@ -22,7 +22,6 @@ const NOVA_ENTREGA_VAZIA = {
 
 type EntregasFieldArrayProps<TFieldValues extends FieldValues> = {
   control: Control<TFieldValues>
-  mostrarCamposComplementares?: boolean
   /** Ids das entregas com chegada registrada pelo motorista: cliente/lugar travados e sem remover (ver trava-chegada.ts). */
   entregasComChegada?: number[]
 }
@@ -32,7 +31,6 @@ const TEXTO_TRAVADA =
 
 export default function EntregasFieldArray<TFieldValues extends FieldValues>({
   control,
-  mostrarCamposComplementares = false,
   entregasComChegada = [],
 }: EntregasFieldArrayProps<TFieldValues>) {
   const { fields, append, remove } = useFieldArray({
@@ -53,7 +51,10 @@ export default function EntregasFieldArray<TFieldValues extends FieldValues>({
       <CardHeader className="flex flex-col gap-3 border-b bg-muted sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle className="text-lg">Pontos de Entrega</CardTitle>
-          <CardDescription>Adicione todas as paradas planejadas</CardDescription>
+          <CardDescription>
+            Adicione todas as paradas planejadas. Sem SAP Code e Code White, a parada não conta como entrega de cliente (não aparece pro
+            motorista nem nos relatórios).
+          </CardDescription>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={() => append(NOVA_ENTREGA_VAZIA as never)} className="bg-card">
           <PlusCircle className="w-4 h-4 mr-2" /> Nova Parada
@@ -193,55 +194,51 @@ export default function EntregasFieldArray<TFieldValues extends FieldValues>({
                 )}
               />
 
-              {mostrarCamposComplementares && (
-                <>
-                  <FormField
-                    control={control}
-                    name={nomeCampo(index, "sapcode")}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>SAP Code</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Código SAP" {...field} value={normalizeFormValue(field.value)} readOnly={travada(index)} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+              <FormField
+                control={control}
+                name={nomeCampo(index, "sapcode")}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>SAP Code</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Código SAP" {...field} value={normalizeFormValue(field.value)} readOnly={travada(index)} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-                  <FormField
-                    control={control}
-                    name={nomeCampo(index, "codewhite")}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Code White</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Código CW" {...field} value={normalizeFormValue(field.value)} readOnly={travada(index)} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+              <FormField
+                control={control}
+                name={nomeCampo(index, "codewhite")}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Code White</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Código CW" {...field} value={normalizeFormValue(field.value)} readOnly={travada(index)} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-                  <FormField
-                    control={control}
-                    name={nomeCampo(index, "obs")}
-                    render={({ field }) => (
-                      <FormItem className="col-span-1 md:col-span-4">
-                        <FormLabel>Observações da Entrega</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Instruções de descarga, restrições de horário, etc."
-                            {...field}
-                            value={normalizeFormValue(field.value)}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </>
-              )}
+              <FormField
+                control={control}
+                name={nomeCampo(index, "obs")}
+                render={({ field }) => (
+                  <FormItem className="col-span-1 md:col-span-4">
+                    <FormLabel>Observações da Entrega</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Instruções de descarga, restrições de horário, etc."
+                        {...field}
+                        value={normalizeFormValue(field.value)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
           </div>
         ))}
